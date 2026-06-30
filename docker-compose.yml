@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # 1. База даних PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: vento_rosso_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+      POSTGRES_DB: vento_rosso
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - vento_network
+
+  # 2. Брокер повідомлень Redis для Celery та WebSockets
+  redis:
+    image: redis:7-alpine
+    container_name: vento_rosso_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - vento_network
+
+  # 3. Основний Backend додаток на Flask
+  web:
+    build: ./backend
+    container_name: vento_rosso_backend
+    command: flask run --host=0.0.0.0 --port=5000 --reload
+    volumes:
+      - ./backend:/app
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres_password@db:5432/vento_rosso
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - db
+      - redis
+    networks:
+      - vento_network
+
+  # 4. Celery Воркер для асинхронних тасок (нотифікації, PDF)
+  worker:
+    build: ./backend
+    container_name: vento_rosso_celery_worker
+    command: celery -A app.celery_app worker --loglevel=info
+    volumes:
+      - ./backend:/app
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres_password@db:5432/vento_rosso
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - redis
+      - db
+    networks:
+      - vento_network
+
+volumes:
+  postgres_data:
+
+networks:
+  vento_network:
+    driver: bridge
