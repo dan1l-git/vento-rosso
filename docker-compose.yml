@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # 1. База даних PostgreSQL
   db:
@@ -10,7 +8,7 @@ services:
       POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: vento_rosso
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -33,7 +31,7 @@ services:
     volumes:
       - ./backend:/app
     ports:
-      - "5000:5000"
+      - "5001:5000"
     environment:
       - FLASK_APP=app.py
       - FLASK_ENV=development
