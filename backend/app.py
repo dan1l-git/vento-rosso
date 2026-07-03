@@ -1,17 +1,36 @@
 import os
 from flask import Flask
 from celery import Celery
+from flask_migrate import Migrate
+from flask_jwt_extended import JWTManager
+
+from database import db
+
+import models
 
 app = Flask(__name__)
 
-# Підтягуємо змінні оточення (або використовуємо дефолтні для локальної розробки)
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres_password@db:5432/vento_rosso')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
 app.config['CELERY_BROKER_URL'] = os.getenv('CELERY_BROKER_URL', 'redis://redis:6379/0')
 app.config['CELERY_RESULT_BACKEND'] = os.getenv('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
 
-# Ініціалізація Celery (саме цей об'єкт шукає наш worker у docker-compose)
+# Конфігурація JWT
+app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'super-secret-vento-key-change-in-prod')
+jwt = JWTManager(app)
+
+# Ініціалізація бд та міграцій
+db.init_app(app)
+migrate = Migrate(app, db)
+
+# Ініціалізація CELERY
 celery_app = Celery(app.name, broker=app.config['CELERY_BROKER_URL'])
 celery_app.conf.update(app.config)
+
+# ДОДАНО: Реєстрація Blueprint для авторизації
+from routes.auth import auth_bp
+app.register_blueprint(auth_bp, url_prefix='/api/auth')
 
 @app.route('/api/health', methods=['GET'])
 def health_check():

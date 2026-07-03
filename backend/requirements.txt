@@ -1,6 +1,7 @@
 # Web Framework
 Flask==3.0.3
 Werkzeug==3.0.3
+Flask-JWT-Extended==4.6.0
 
 # Database & Migrations
 Flask-SQLAlchemy==3.1.1
