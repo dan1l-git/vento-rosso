@@ -36,6 +36,10 @@ app.register_blueprint(auth_bp, url_prefix='/api/auth')
 from routes.admin import admin_bp
 app.register_blueprint(admin_bp, url_prefix='/api/admin')
 
+# Реєстрація Blueprint для публічного клієнтського API
+from routes.client import client_bp
+app.register_blueprint(client_bp, url_prefix='/api')
+
 @app.route('/api/health', methods=['GET'])
 def health_check():
     return {"status": "ok", "message": "Vento Rosso API is running, and containers are connected!"}, 200
