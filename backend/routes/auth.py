@@ -49,7 +49,7 @@ def login():
     # Формування JWT токена
     # "Зашиваємо" роль користувача прямо в токен.
     additional_claims = {"role": user.role}
-    access_token = create_access_token(identity=user.id, additional_claims=additional_claims)
+    access_token = create_access_token(identity=str(user.id), additional_claims=additional_claims)
 
     return jsonify({
         "message": "Login successful",
@@ -59,4 +59,16 @@ def login():
             "email": user.email,
             "role": user.role
         }
+    }), 200
+
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from utils.decorators import admin_required
+
+@auth_bp.route('/admin-only', methods=['GET'])
+@admin_required()
+def admin_only_endpoint():
+    current_user_id = get_jwt_identity()
+    return jsonify({
+        "message": "Welcome, Admin!",
+        "admin_user_id": current_user_id
     }), 200
