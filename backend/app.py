@@ -28,9 +28,13 @@ migrate = Migrate(app, db)
 celery_app = Celery(app.name, broker=app.config['CELERY_BROKER_URL'])
 celery_app.conf.update(app.config)
 
-# ДОДАНО: Реєстрація Blueprint для авторизації
+# Реєстрація Blueprint для авторизації
 from routes.auth import auth_bp
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
+
+# Реєстрація Blueprint для адмінки
+from routes.admin import admin_bp
+app.register_blueprint(admin_bp, url_prefix='/api/admin')
 
 @app.route('/api/health', methods=['GET'])
 def health_check():
