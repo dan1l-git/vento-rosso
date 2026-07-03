@@ -1,9 +1,15 @@
+import os
 from flask import Blueprint, request, jsonify
 from database import db
-from models import Car, Trim
+
+from models import Car, Trim, OptionCategory, Option, TrimOption
 from utils.decorators import admin_required
+from werkzeug.utils import secure_filename
 
 admin_bp = Blueprint('admin', __name__)
+
+UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static', 'uploads')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # Управління автомобілями (CARS)
 @admin_bp.route('/cars', methods=['POST'])
@@ -66,3 +72,82 @@ def add_trim_to_car(car_id):
 
     return jsonify(
         {"message": f"Trim '{new_trim.name}' added to {car.brand} {car.model_name}", "trim_id": new_trim.id}), 201
+
+# Управління категоріями опцій
+@admin_bp.route('/categories', methods=['POST'])
+@admin_required()
+def create_category():
+    data = request.get_json()
+    if not data or not data.get('name'):
+        return jsonify({"error": "Missing required field: name"}), 400
+
+    new_category = OptionCategory(name=data['name'], ui_type=data.get('ui_type', ''))
+    db.session.add(new_category)
+    db.session.commit()
+
+    return jsonify({"message": "Category created", "category_id": new_category.id}), 201
+
+# Управління опціями (З ФАЙЛАМИ)
+@admin_bp.route('/options', methods=['POST'])
+@admin_required()
+def create_option():
+    # Тут ми приймаємо не JSON, а multipart/form-data!
+    category_id = request.form.get('category_id')
+    name = request.form.get('name')
+    base_price = request.form.get('base_price')
+    hex_code = request.form.get('hex_code')  # може бути порожнім
+
+    if not category_id or not name or not base_price:
+        return jsonify({"error": "Missing required fields: category_id, name, base_price"}), 400
+
+    visual_asset_url = None
+
+    # Обробка завантаженого файлу (якщо він є)
+    if 'file' in request.files:
+        file = request.files['file']
+        if file.filename != '':
+            filename = secure_filename(file.filename)
+            file_path = os.path.join(UPLOAD_FOLDER, filename)
+            file.save(file_path)
+            # Формуємо URL, за яким фронтенд зможе дістати картинку
+            visual_asset_url = f"/static/uploads/{filename}"
+
+    new_option = Option(
+        category_id=int(category_id),
+        name=name,
+        base_price=float(base_price),
+        hex_code=hex_code,
+        visual_asset_url=visual_asset_url
+    )
+
+    db.session.add(new_option)
+    db.session.commit()
+
+    return jsonify({"message": "Option created", "option_id": new_option.id, "url": visual_asset_url}), 201
+
+# Прив'язка опцій до комплектацій (M:N)
+@admin_bp.route('/trims/<int:trim_id>/options', methods=['POST'])
+@admin_required()
+def link_option_to_trim(trim_id):
+    data = request.get_json()
+    option_id = data.get('option_id')
+
+    if not option_id:
+        return jsonify({"error": "Missing option_id"}), 400
+
+    # Перевіряємо, чи не прив'язана ця опція вже до цієї комплектації
+    existing_link = TrimOption.query.filter_by(trim_id=trim_id, option_id=option_id).first()
+    if existing_link:
+        return jsonify({"error": "This option is already linked to this trim"}), 409
+
+    new_link = TrimOption(
+        trim_id=trim_id,
+        option_id=option_id,
+        is_default=data.get('is_default', False),
+        override_price=data.get('override_price')  # може бути Null
+    )
+
+    db.session.add(new_link)
+    db.session.commit()
+
+    return jsonify({"message": "Option linked to trim successfully"}), 201
