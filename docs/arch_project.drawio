@@ -1,0 +1,132 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.0.6 Chrome/138.0.7204.100 Electron/37.2.3 Safari/537.36" version="28.0.6">
+  <diagram name="Page-1" id="-UZAMGVUAcbgWEMAt0gJ">
+    <mxGraphModel dx="1301" dy="819" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-1" value="" style="whiteSpace=wrap;strokeWidth=2;labelPosition=center;verticalLabelPosition=top;align=center;verticalAlign=bottom;fillColor=#b0e3e6;strokeColor=#0e8088;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="20" y="147" width="990" height="853" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-2" value="Celery Cluster" style="whiteSpace=wrap;strokeWidth=2;fillColor=#f5f5f5;fontColor=#333333;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="380" y="618" width="530" height="208" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-3" value="API Container" style="whiteSpace=wrap;strokeWidth=2;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="90" y="280" width="352" height="208" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-4" value="👤 Клієнт / Web Browser" style="whiteSpace=wrap;strokeWidth=2;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="336.5" y="40" width="239" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-5" value="📱 Клієнт у Telegram" style="whiteSpace=wrap;strokeWidth=2;fillColor=#bac8d3;strokeColor=#23445d;" vertex="1" parent="1">
+          <mxGeometry x="675.5" y="905" width="211" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-7" value="⚛️ React / Vue Frontend" style="whiteSpace=wrap;strokeWidth=2;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="480" y="280" width="234" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-8" value="Gunicorn + Flask API" style="whiteSpace=wrap;strokeWidth=2;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="168" y="305" width="205" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-9" value="Business Logic Core" style="whiteSpace=wrap;strokeWidth=2;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="171" y="409" width="199" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-10" value="PostgreSQL Database" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=2;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="97" y="561" width="164" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-11" value="☁️ S3 / MinIO Storage" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=2;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="440.5" y="905" width="169" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-12" value="Redis Broker" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=2;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="600" y="498" width="104" height="73" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-13" value="Celery Worker" style="whiteSpace=wrap;strokeWidth=2;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="572" y="643" width="161" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-14" value="PDF Generation Service" style="whiteSpace=wrap;strokeWidth=2;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="411" y="747" width="228" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-15" value="Telegram Service" style="whiteSpace=wrap;strokeWidth=2;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="690" y="747" width="182" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-16" value="HTTPS" style="curved=1;startArrow=none;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-4" target="pZmvCeqA4VWYBG9VLFNu-29">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+            <mxPoint x="456" y="172" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-17" value="Віддає статику" style="curved=1;dashed=1;dashPattern=2 3;startArrow=none;endArrow=block;exitX=0.625;exitY=1;entryX=0.5;entryY=0.01;rounded=0;exitDx=0;exitDy=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-29" target="pZmvCeqA4VWYBG9VLFNu-7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="540" y="230" />
+            </Array>
+            <mxPoint x="521.6626506024097" y="240.48192771084337" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-18" value="Маршрутизує /api" style="curved=1;startArrow=none;endArrow=block;strokeWidth=3;exitX=0.375;exitY=1;entryX=0.5;entryY=0.01;rounded=0;exitDx=0;exitDy=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-29" target="pZmvCeqA4VWYBG9VLFNu-8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="240" />
+            </Array>
+            <mxPoint x="401.5" y="245.5" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-19" value="" style="curved=1;startArrow=none;endArrow=block;exitX=0.5;exitY=1.01;entryX=0.5;entryY=0.01;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-8" target="pZmvCeqA4VWYBG9VLFNu-9">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-20" value="CRUD операції" style="curved=1;dashed=1;dashPattern=2 3;startArrow=none;endArrow=block;exitX=0.26;exitY=1.01;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-9" target="pZmvCeqA4VWYBG9VLFNu-10">
+          <mxGeometry x="0.1787" y="11" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="179" y="488" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-21" value="Асинхронні задачі" style="curved=1;startArrow=none;endArrow=block;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" target="pZmvCeqA4VWYBG9VLFNu-12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="440" y="428" />
+            </Array>
+            <mxPoint x="370" y="448" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-22" value="Task Queue" style="curved=1;startArrow=none;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-12" target="pZmvCeqA4VWYBG9VLFNu-13">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-23" value="" style="curved=1;startArrow=none;endArrow=block;exitX=0.09;exitY=1;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-13" target="pZmvCeqA4VWYBG9VLFNu-14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="525" y="722" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-24" value="" style="curved=1;startArrow=none;endArrow=block;exitX=0.91;exitY=1;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-13" target="pZmvCeqA4VWYBG9VLFNu-15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="722" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-25" value="Завантажує документ (boto3)" style="curved=1;dashed=1;dashPattern=2 3;startArrow=none;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-14" target="pZmvCeqA4VWYBG9VLFNu-11">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-26" value="Сповіщення + Документ" style="curved=1;startArrow=none;endArrow=block;strokeWidth=3;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pZmvCeqA4VWYBG9VLFNu-15" target="pZmvCeqA4VWYBG9VLFNu-5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="871" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-27" value="Розподілене Docker-середовище" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fillColor=default;strokeColor=light-dark(#68acb1, #ededed);strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="760" y="160" width="240" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pZmvCeqA4VWYBG9VLFNu-29" value="🌐 Nginx Reverse Proxy" style="shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="366" y="170" width="180" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
