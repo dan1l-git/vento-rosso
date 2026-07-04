@@ -1,5 +1,8 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from models import Car, TrimOption, Option
+
+from services.rule_engine import RuleEngine
+from services.price_calculator import PriceCalculator
 
 client_bp = Blueprint('client', __name__)
 
@@ -62,4 +65,40 @@ def get_car_details(car_id):
         "model_name": car.model_name,
         "base_price": float(car.base_price),
         "trims": trims_data
+    }), 200
+
+# Валідація та прорахунок конфігурації
+@client_bp.route('/configurator/validate', methods=['POST'])
+def validate_and_calculate():
+    data = request.get_json()
+
+    car_id = data.get('car_id')
+    trim_id = data.get('trim_id')
+    # Якщо користувач не вибрав жодної опції, беремо порожній список за замовчуванням
+    selected_options = data.get('selected_options', [])
+
+    if not car_id or not trim_id:
+        return jsonify({"error": "Missing required fields: car_id, trim_id"}), 400
+
+    # Крок 1: Перевірка Rule Engine
+    is_valid, errors = RuleEngine.validate_configuration(selected_options)
+
+    if not is_valid:
+        # Якщо є конфлікти, повертаємо статус 400 і список конкретних помилок
+        return jsonify({
+            "status": "invalid",
+            "errors": errors
+        }), 400
+
+    # Крок 2: Перевірка Price Calculator
+    price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
+
+    if not price_data:
+        return jsonify({"error": "Invalid car_id or trim_id combination"}), 404
+
+    # Крок 3: Успішна відповідь з готовим чеком
+    return jsonify({
+        "status": "valid",
+        "message": "Configuration is valid and ready for checkout",
+        "pricing": price_data
     }), 200
