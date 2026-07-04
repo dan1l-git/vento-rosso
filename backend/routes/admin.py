@@ -2,7 +2,8 @@ import os
 from flask import Blueprint, request, jsonify
 from database import db
 
-from models import Car, Trim, OptionCategory, Option, TrimOption
+from models import Car, Trim, OptionCategory, Option, TrimOption, User
+from werkzeug.security import generate_password_hash
 from utils.decorators import admin_required
 from werkzeug.utils import secure_filename
 
@@ -151,3 +152,38 @@ def link_option_to_trim(trim_id):
     db.session.commit()
 
     return jsonify({"message": "Option linked to trim successfully"}), 201
+
+# Управління користувачами (адміністрування)
+@admin_bp.route('/users', methods=['POST'])
+@admin_required()
+def create_user_direct():
+    data = request.get_json()
+
+    # Перевірка на наявність усіх необхідних полів
+    if not data or not data.get('email') or not data.get('password') or not data.get('role'):
+        return jsonify({"error": "Missing required fields: email, password, role"}), 400
+
+    # Перевірка, чи не зайнятий email
+    existing_user = User.query.filter_by(email=data['email']).first()
+    if existing_user:
+        return jsonify({"error": "User with this email already exists"}), 409
+
+    # Безпечне хешування пароля перед збереженням
+    hashed_password = generate_password_hash(data['password'])
+
+    # Створення нового користувача
+    new_user = User(
+        email=data['email'],
+        password_hash=hashed_password,
+        role=data['role'].upper(),
+        first_name=data.get('first_name', ''),
+        last_name=data.get('last_name', '')
+    )
+
+    db.session.add(new_user)
+    db.session.commit()
+
+    return jsonify({
+        "message": f"User {new_user.email} created successfully with role {new_user.role}",
+        "user_id": new_user.id
+    }), 201
