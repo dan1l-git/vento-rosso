@@ -38,6 +38,8 @@ services:
       - DATABASE_URL=postgresql://postgres:postgres_password@db:5432/vento_rosso
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - TELEGRAM_BOT_TOKEN=8459628724:AAFoPoGMPJYgFs-ZBUjgtEqqpfv-Ff7FxXg
+      - ADMIN_TELEGRAM_CHAT_ID=780291371
     depends_on:
       - db
       - redis
@@ -55,6 +57,8 @@ services:
       - DATABASE_URL=postgresql://postgres:postgres_password@db:5432/vento_rosso
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - TELEGRAM_BOT_TOKEN=8459628724:AAFoPoGMPJYgFs-ZBUjgtEqqpfv-Ff7FxXg
+      - ADMIN_TELEGRAM_CHAT_ID=780291371
     depends_on:
       - redis
       - db

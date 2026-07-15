@@ -1,7 +1,7 @@
 from app import celery_app
 from services.telegram_service import TelegramService
+from services.pdf_service import PDFService
 import os
-
 
 @celery_app.task(bind=True, max_retries=3)
 def send_order_status_notification(self, order_id: int, status: str, client_name: str):
@@ -25,3 +25,36 @@ def send_order_status_notification(self, order_id: int, status: str, client_name
         raise self.retry(countdown=60)
 
     return f"Notification sent for Order #{order_id}"
+
+@celery_app.task
+def generate_contract_pdf_task(order_id: int, client_name: str, car_name: str, total_price: float) -> str:
+    """
+    Таска 1: Тільки генерує PDF. Вона нічого не знає про Telegram.
+    Повертає шлях до згенерованого файлу.
+    """
+    # Генеруємо файл і повертаємо шлях до нього
+    pdf_filepath = PDFService.generate_contract(
+        order_id=order_id,
+        client_name=client_name,
+        car_name=car_name,
+        total_price=total_price
+    )
+    return pdf_filepath
+
+
+@celery_app.task(bind=True, max_retries=3)
+def send_pdf_to_telegram_task(self, pdf_filepath: str, order_id: int):
+    """
+    Таска 2: Тільки відправляє готовий файл. Вона не знає, як і де він створювався.
+    Приймає шлях до файлу першим аргументом (він автоматично прилетить з попередньої таски в ланцюжку).
+    """
+    chat_id = os.environ.get("ADMIN_TELEGRAM_CHAT_ID")
+
+    caption = f"📄 Договір купівлі-продажу для замовлення <b>#{order_id}</b> згенеровано."
+    success = TelegramService.send_document(chat_id, pdf_filepath, caption)
+
+    # Якщо помилка мережі — пробуємо ще раз відправити ТОЙ САМИЙ файл.
+    if not success:
+        raise self.retry(countdown=60)
+
+    return f"Contract for Order #{order_id} successfully sent to Telegram."
