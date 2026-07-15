@@ -1,6 +1,7 @@
 import os
 import requests
 import logging
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -11,16 +12,26 @@ class TelegramService:
     BASE_URL = "https://api.telegram.org/bot"
 
     @classmethod
-    def send_message(cls, chat_id: str, text: str) -> bool:
+    def _get_api_url(cls, endpoint: str) -> Optional[str]:
         """
-        Відправляє текстове повідомлення у вказаний чат.
+        Внутрішній допоміжний метод для отримання токена та формування фінального URL.
         """
         token = os.environ.get("TELEGRAM_BOT_TOKEN")
         if not token:
             logger.error("TELEGRAM_BOT_TOKEN не знайдено у змінних середовища.")
+            return None
+
+        return f"{cls.BASE_URL}{token}/{endpoint}"
+
+    @classmethod
+    def send_message(cls, chat_id: str, text: str) -> bool:
+        """
+        Відправляє текстове повідомлення у вказаний чат.
+        """
+        url = cls._get_api_url("sendMessage")
+        if not url:
             return False
 
-        url = f"{cls.BASE_URL}{token}/sendMessage"
         payload = {
             "chat_id": chat_id,
             "text": text,
@@ -41,12 +52,9 @@ class TelegramService:
         """
         Відправляє фізичний файл (документ) у вказаний чат разом із текстом (caption).
         """
-        token = os.environ.get("TELEGRAM_BOT_TOKEN")
-        if not token:
-            logger.error("TELEGRAM_BOT_TOKEN не знайдено.")
+        url = cls._get_api_url("sendDocument")
+        if not url:
             return False
-
-        url = f"{cls.BASE_URL}{token}/sendDocument"
 
         try:
             # Відкриваємо файл у режимі читання байтів (rb)
