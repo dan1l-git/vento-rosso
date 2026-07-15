@@ -8,6 +8,28 @@ from database import db
 
 import models
 
+def make_celery(app):
+    """
+    Створює екземпляр Celery та прив'язує його до конфігурації Flask.
+    Головна фішка: перевизначення класу Task, щоб кожна задача
+    виконувалась всередині контексту Flask (app.app_context).
+    Це дозволить Celery-воркеру вільно читати/писати в базу даних через SQLAlchemy.
+    """
+    celery = Celery(
+        app.import_name,
+        broker=os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0'),
+        backend=os.environ.get('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
+    )
+    celery.conf.update(app.config)
+
+    class ContextTask(celery.Task):
+        def __call__(self, *args, **kwargs):
+            with app.app_context():
+                return self.run(*args, **kwargs)
+
+    celery.Task = ContextTask
+    return celery
+
 app = Flask(__name__)
 
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres_password@db:5432/vento_rosso')
@@ -24,9 +46,7 @@ jwt = JWTManager(app)
 db.init_app(app)
 migrate = Migrate(app, db)
 
-# Ініціалізація CELERY
-celery_app = Celery(app.name, broker=app.config['CELERY_BROKER_URL'])
-celery_app.conf.update(app.config)
+celery_app = make_celery(app)
 
 # Реєстрація Blueprint для авторизації
 from routes.auth import auth_bp
