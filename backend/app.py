@@ -47,6 +47,7 @@ db.init_app(app)
 migrate = Migrate(app, db)
 
 celery_app = make_celery(app)
+import tasks
 
 # Реєстрація Blueprint для авторизації
 from routes.auth import auth_bp
