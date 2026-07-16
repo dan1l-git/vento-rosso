@@ -15,6 +15,7 @@ redis==5.0.4
 # Data Science & Analytics Stack
 pandas==2.2.2
 matplotlib==3.9.0
+numpy==1.26.4
 seaborn==0.13.2
 
 # Utilities
