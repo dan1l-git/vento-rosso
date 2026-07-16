@@ -1,6 +1,12 @@
 import pandas as pd
 from database import db
 from sqlalchemy import text
+import io
+import base64
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 
 class AnalyticsService:
@@ -86,11 +92,12 @@ class AnalyticsService:
             "average_days_to_first_order": round(average_conversion_days, 1)
         }
 
-    @staticmethod
-    def get_sales_forecast() -> dict:
+    @classmethod
+    def _get_monthly_revenue_series(cls):
         """
-        Генерує прогноз продажів на наступний місяць
-        на основі трендів (Simple Moving Average).
+        Приватний метод (DRY): витягує успішні замовлення з БД,
+        індексує за часом і групує виручку по місяцях.
+        Повертає Pandas Series або None.
         """
         query = text("""
                      SELECT total_price, created_at
@@ -101,35 +108,33 @@ class AnalyticsService:
         df = pd.read_sql_query(query, con=db.engine)
 
         if df.empty:
-            return {"message": "Недостатньо даних для прогнозування"}
+            return None
 
-        # Конвертуємо дати і робимо їх індексом таблиці (обов'язково для Time Series)
         df['created_at'] = pd.to_datetime(df['created_at'])
         df.set_index('created_at', inplace=True)
 
-        # Групуємо всі замовлення по місяцях і рахуємо загальну суму
-        # 'ME' (Month End) - це стандарт для ресемплінгу в Pandas 2.2+
-        monthly_revenue = df['total_price'].resample('ME').sum()
+        # Групуємо і повертаємо готовий Series
+        return df['total_price'].resample('ME').sum()
 
-        # Для нормального прогнозу нам треба хоча б 3 місяці історії
-        if len(monthly_revenue) < 3:
+    @classmethod
+    def get_sales_forecast(cls) -> dict:
+        """
+        Генерує прогноз продажів на основі трендів (Simple Moving Average).
+        """
+        # Використовуємо наш спільний метод
+        monthly_revenue = cls._get_monthly_revenue_series()
+
+        if monthly_revenue is None or len(monthly_revenue) < 3:
             return {"message": "Для прогнозу потрібно мінімум 3 місяці історії продажів"}
 
-        # 1. Рахуємо Simple Moving Average (SMA) з вікном 3 місяці
         sma_3 = monthly_revenue.rolling(window=3).mean()
-
-        # Прогноз на наступний місяць - це останнє обчислене значення SMA
         next_month_forecast = float(sma_3.iloc[-1])
 
-        # 2. Витягуємо фактичні дані за останній закритий місяць
         last_month_actual = float(monthly_revenue.iloc[-1])
         previous_month_actual = float(monthly_revenue.iloc[-2])
 
-        # 3. Рахуємо динаміку росту (Month-over-Month Growth)
-        if previous_month_actual > 0:
-            growth_rate = ((last_month_actual - previous_month_actual) / previous_month_actual) * 100
-        else:
-            growth_rate = 0.0
+        growth_rate = ((
+                                   last_month_actual - previous_month_actual) / previous_month_actual) * 100 if previous_month_actual > 0 else 0.0
 
         return {
             "historical_data_months": len(monthly_revenue),
@@ -138,3 +143,92 @@ class AnalyticsService:
             "forecast_method": "Simple Moving Average (3-month window)",
             "mom_growth_percent": round(growth_rate, 2)
         }
+
+    @classmethod
+    def generate_sales_trend_chart(cls) -> str:
+        """
+        Генерує графік тренду продажів за допомогою Seaborn та повертає його як Base64.
+        """
+        # Використовуємо наш спільний метод
+        monthly_revenue = cls._get_monthly_revenue_series()
+
+        if monthly_revenue is None:
+            return None
+
+        # Перетворюємо Series назад у DataFrame для зручного малювання в Seaborn
+        revenue_df = monthly_revenue.reset_index()
+
+        plt.figure(figsize=(10, 5))
+        sns.set_theme(style="whitegrid")
+
+        ax = sns.lineplot(
+            data=revenue_df,
+            x='created_at',
+            y='total_price',
+            marker='o',
+            color='#dc3545',
+            linewidth=2.5
+        )
+
+        plt.title('Динаміка доходу по місяцях', fontsize=16, pad=15)
+        plt.xlabel('Дата', fontsize=12)
+        plt.ylabel('Дохід (USD)', fontsize=12)
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+
+        buf = io.BytesIO()
+        plt.savefig(buf, format='png', dpi=100)
+        plt.close()
+        buf.seek(0)
+
+        return base64.b64encode(buf.read()).decode('utf-8')
+
+    @staticmethod
+    def generate_options_heatmap_chart() -> str:
+        """
+        Генерує теплову карту (Heatmap) сумісності опцій — як часто клієнти
+        обирають певні додаткові опції разом в одному замовленні (Base64/PNG).
+        """
+        query = text("""
+                     SELECT oo.order_id, o.name AS option_name
+                     FROM order_options oo
+                              JOIN options o ON oo.option_id = o.id
+                     """)
+
+        df = pd.read_sql_query(query, con=db.engine)
+
+        if df.empty:
+            return None
+
+        # Створюємо матрицю спільного вибору через self-merge по замовленнях
+        merged = df.merge(df, on='order_id')
+
+        # Будуємо таблицю спряженості (cross-tabulation/co-occurrence matrix)
+        co_occurrence = pd.crosstab(merged['option_name_x'], merged['option_name_y'])
+
+        plt.figure(figsize=(9, 7))
+        sns.set_theme(style="white")
+
+        # Малюємо теплову карту за допомогою Seaborn
+        sns.heatmap(
+            co_occurrence,
+            annot=True,
+            fmt="d",
+            cmap="YlOrRd",
+            square=True,
+            cbar_kws={'label': 'Кількість спільних замовлень'}
+        )
+
+        plt.title('Матриця сумісності та спільного вибору опцій (Co-occurrence)', fontsize=14, pad=15)
+        plt.xlabel('Обрана опція', fontsize=11)
+        plt.ylabel('Обрана опція', fontsize=11)
+        plt.xticks(rotation=45, ha='right')
+        plt.tight_layout()
+
+        # Запис у буфер пам'яті
+        buf = io.BytesIO()
+        plt.savefig(buf, format='png', dpi=100)
+        plt.close()
+        buf.seek(0)
+
+        return base64.b64encode(buf.read()).decode('utf-8')
