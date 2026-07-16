@@ -19,3 +19,16 @@ def get_analytics_summary():
             "cohort": cohort
         }
     }), 200
+
+
+@analytics_bp.route('/api/analytics/forecast', methods=['GET'])
+def get_sales_forecast():
+    """
+    Повертає предиктивний прогноз продажів на наступний місяць.
+    """
+    forecast_data = AnalyticsService.get_sales_forecast()
+
+    return jsonify({
+        "status": "success",
+        "data": forecast_data
+    }), 200

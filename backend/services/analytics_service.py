@@ -85,3 +85,56 @@ class AnalyticsService:
             "analyzed_users": int(first_orders['user_id'].nunique()),
             "average_days_to_first_order": round(average_conversion_days, 1)
         }
+
+    @staticmethod
+    def get_sales_forecast() -> dict:
+        """
+        Генерує прогноз продажів на наступний місяць
+        на основі трендів (Simple Moving Average).
+        """
+        query = text("""
+                     SELECT total_price, created_at
+                     FROM orders
+                     WHERE status = 'COMPLETED'
+                     """)
+
+        df = pd.read_sql_query(query, con=db.engine)
+
+        if df.empty:
+            return {"message": "Недостатньо даних для прогнозування"}
+
+        # Конвертуємо дати і робимо їх індексом таблиці (обов'язково для Time Series)
+        df['created_at'] = pd.to_datetime(df['created_at'])
+        df.set_index('created_at', inplace=True)
+
+        # Групуємо всі замовлення по місяцях і рахуємо загальну суму
+        # 'ME' (Month End) - це стандарт для ресемплінгу в Pandas 2.2+
+        monthly_revenue = df['total_price'].resample('ME').sum()
+
+        # Для нормального прогнозу нам треба хоча б 3 місяці історії
+        if len(monthly_revenue) < 3:
+            return {"message": "Для прогнозу потрібно мінімум 3 місяці історії продажів"}
+
+        # 1. Рахуємо Simple Moving Average (SMA) з вікном 3 місяці
+        sma_3 = monthly_revenue.rolling(window=3).mean()
+
+        # Прогноз на наступний місяць - це останнє обчислене значення SMA
+        next_month_forecast = float(sma_3.iloc[-1])
+
+        # 2. Витягуємо фактичні дані за останній закритий місяць
+        last_month_actual = float(monthly_revenue.iloc[-1])
+        previous_month_actual = float(monthly_revenue.iloc[-2])
+
+        # 3. Рахуємо динаміку росту (Month-over-Month Growth)
+        if previous_month_actual > 0:
+            growth_rate = ((last_month_actual - previous_month_actual) / previous_month_actual) * 100
+        else:
+            growth_rate = 0.0
+
+        return {
+            "historical_data_months": len(monthly_revenue),
+            "last_month_revenue": round(last_month_actual, 2),
+            "next_month_forecast": round(next_month_forecast, 2),
+            "forecast_method": "Simple Moving Average (3-month window)",
+            "mom_growth_percent": round(growth_rate, 2)
+        }
