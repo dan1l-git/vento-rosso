@@ -1,6 +1,7 @@
 from app import celery_app
 from services.telegram_service import TelegramService
 from services.pdf_service import PDFService
+from services.email_service import EmailService
 import os
 
 @celery_app.task(bind=True, max_retries=3)
@@ -41,7 +42,6 @@ def generate_contract_pdf_task(order_id: int, client_name: str, car_name: str, t
     )
     return pdf_filepath
 
-
 @celery_app.task(bind=True, max_retries=3)
 def send_pdf_to_telegram_task(self, pdf_filepath: str, order_id: int):
     """
@@ -58,3 +58,30 @@ def send_pdf_to_telegram_task(self, pdf_filepath: str, order_id: int):
         raise self.retry(countdown=60)
 
     return f"Contract for Order #{order_id} successfully sent to Telegram."
+
+@celery_app.task(bind=True, max_retries=3)
+def send_pdf_via_email_task(self, pdf_filepath: str, order_id: int, client_email: str):
+    """
+    Таска 3: Відправляє готовий файл на email клієнта.
+    Першим аргументом також отримує шлях до PDF від попередньої таски в ланцюжку.
+    """
+    subject = f"Офіційний договір купівлі-продажу | Замовлення #{order_id}"
+
+    body_html = f"""
+    <html>
+        <body style="font-family: Arial, sans-serif; color: #333;">
+            <h2 style="color: #d97706;">Вітаємо! Ваш автомобіль Vento Rosso готовий до видачі.</h2>
+            <p>Офіційний договір для вашого замовлення <b>#{order_id}</b> прикріплено до цього листа.</p>
+            <p>Будь ласка, ознайомтеся з документом перед візитом до дилерського центру.</p>
+            <hr>
+            <p style="font-size: 12px; color: #666;">З повагою,<br>Команда Vento Rosso</p>
+        </body>
+    </html>
+    """
+
+    success = EmailService.send_contract(client_email, subject, body_html, pdf_filepath)
+
+    if not success:
+        raise self.retry(countdown=60)
+
+    return f"Contract for Order #{order_id} successfully sent to Email."

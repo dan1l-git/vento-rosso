@@ -228,3 +228,6 @@ backend/static/uploads/*
 
 # Але робимо виняток для файлу .gitkeep, щоб папка зафіксувалася в Git
 !backend/static/uploads/.gitkeep
+
+# Ігноруємо створені договори купівлі-продажу
+backend/static/uploads/contracts/*.pdf
