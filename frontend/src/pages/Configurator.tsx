@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 type Tab = 'model' | 'trim' | 'paint' | 'options';
 
@@ -11,7 +12,8 @@ interface PricingData {
 }
 
 export const Configurator = () => {
-  const [activeTab, setActiveTab] = useState<Tab>('model');
+    const navigate = useNavigate();
+    const [activeTab, setActiveTab] = useState<Tab>('model');
 
   // Стан працює з ID для інтеграції з бекендом
   const [selections, setSelections] = useState({
@@ -242,6 +244,7 @@ export const Configurator = () => {
           </div>
 
           <button
+            onClick={() => navigate('/checkout')}
             disabled={validationErrors.length > 0 || isValidating}
             className={`w-full font-bold py-3 rounded-lg transition-colors ${
               validationErrors.length > 0 
