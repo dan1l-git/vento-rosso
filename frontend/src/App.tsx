@@ -1,9 +1,9 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { Configurator } from './pages/Configurator';
 
-// Тимчасові заглушки для сторінок
+// Тимчасові заглушки для інших сторінок
 const Home = () => <h1 className="text-3xl font-bold">Welcome to Vento Rosso</h1>;
-const Configurator = () => <h1 className="text-3xl font-bold">2D Configurator (In Progress...)</h1>;
 const Checkout = () => <h1 className="text-3xl font-bold">Checkout</h1>;
 const Cabinet = () => <h1 className="text-3xl font-bold">Personal Cabinet</h1>;
 const Admin = () => <h1 className="text-3xl font-bold">Admin Dashboard</h1>;
