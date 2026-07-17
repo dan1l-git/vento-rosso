@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #f8f9fa; /* Світло-сірий фон для всього додатку */
+  color: #121212;
+}
