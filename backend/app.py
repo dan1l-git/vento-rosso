@@ -1,8 +1,9 @@
 import os
-from flask import Flask
+from flask import Flask, request, jsonify
 from celery import Celery
 from flask_migrate import Migrate
 from flask_jwt_extended import JWTManager
+from flask_socketio import SocketIO
 
 from database import db
 
@@ -42,12 +43,22 @@ app.config['CELERY_RESULT_BACKEND'] = os.getenv('CELERY_RESULT_BACKEND', 'redis:
 app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'super-secret-vento-key-change-in-prod')
 jwt = JWTManager(app)
 
+socketio = SocketIO(app, cors_allowed_origins="*")
+
 # Ініціалізація бд та міграцій
 db.init_app(app)
 migrate = Migrate(app, db)
 
 celery_app = make_celery(app)
 import tasks
+
+@socketio.on('connect')
+def handle_connect():
+    print("✅ Фронтенд успішно підключився до WebSocket!")
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    print("❌ Фронтенд відключився від WebSocket")
 
 # Реєстрація Blueprint для авторизації
 from routes.auth import auth_bp

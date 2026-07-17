@@ -1,6 +1,7 @@
 import uuid
 from database import db
 from flask import Blueprint, jsonify, request
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from models import Car, TrimOption, Option, User, Order, OrderOption
 
 from services.rule_engine import RuleEngine
@@ -173,3 +174,27 @@ def create_order():
         "message": "Order created successfully",
         "order_id": new_order.id
     }), 201
+
+
+@client_bp.route('/orders', methods=['GET'])
+@jwt_required()
+def get_user_orders():
+    current_user_id = get_jwt_identity()
+
+    orders = Order.query.filter_by(user_id=current_user_id).order_by(Order.created_at.desc()).all()
+
+    result = []
+    for order in orders:
+        car_name = "Unknown Car"
+        if order.trim and order.trim.car:
+            car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
+
+        result.append({
+            "id": order.id,
+            "car_name": car_name,
+            "total_price": float(order.total_price),
+            "status": order.status.name if hasattr(order.status, 'name') else order.status,
+            "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
+        })
+
+    return jsonify(result), 200

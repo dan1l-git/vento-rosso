@@ -2,9 +2,9 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Configurator } from './pages/Configurator';
 import { Checkout } from './pages/Checkout';
+import { Cabinet } from './pages/Cabinet';
 
 // Тимчасові заглушки для тих сторінок, які ми ще не зробили
-const Cabinet = () => <h1 className="text-3xl font-bold">Personal Cabinet</h1>;
 const Admin = () => <h1 className="text-3xl font-bold">Admin Dashboard</h1>;
 
 function App() {
