@@ -6,6 +6,19 @@ from models import User
 
 auth_bp = Blueprint('auth', __name__)
 
+
+@auth_bp.route('/check-email', methods=['POST'])
+def check_email():
+    data = request.get_json()
+
+    if not data or not data.get('email'):
+        return jsonify({"error": "Missing email"}), 400
+
+    # Перевіряємо, чи існує користувач з таким email
+    user = User.query.filter_by(email=data['email']).first()
+
+    return jsonify({"exists": user is not None}), 200
+
 @auth_bp.route('/register', methods=['POST'])
 def register():
     data = request.get_json()
