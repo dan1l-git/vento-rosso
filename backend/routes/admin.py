@@ -2,10 +2,12 @@ import os
 from flask import Blueprint, request, jsonify
 from database import db
 
-from models import Car, Trim, OptionCategory, Option, TrimOption, User
+from models import Car, Trim, OptionCategory, Option, TrimOption, User, Order, OrderOption
 from werkzeug.security import generate_password_hash
 from utils.decorators import admin_required
 from werkzeug.utils import secure_filename
+
+from app import socketio
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -187,3 +189,66 @@ def create_user_direct():
         "message": f"User {new_user.email} created successfully with role {new_user.role}",
         "user_id": new_user.id
     }), 201
+
+@admin_bp.route('/orders', methods=['GET'])
+@admin_required()
+def get_all_orders():
+    # Дістаємо всі замовлення, сортуючи від найновіших до найстаріших
+    orders = Order.query.order_by(Order.created_at.desc()).all()
+
+    result = []
+    for order in orders:
+        # Безпечне отримання даних (клієнт може бути видалений або це guest)
+        user_email = order.user.email if order.user else "Unknown Client"
+
+        car_name = "Custom Configuration"
+        if order.trim and order.trim.car:
+            car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
+
+        order_options = OrderOption.query.filter_by(order_id=order.id).all()
+        selected_options_list = []
+
+        for item in order_options:
+            if item.option:
+                # Формуємо рядок: "Назва опції ($Ціна)"
+                selected_options_list.append(f"{item.option.name} (${item.fixed_price})")
+
+        result.append({
+            "id": order.id,
+            "user_email": user_email,
+            "car_name": car_name,
+            "options": selected_options_list,  # <--- Нове поле для фронтенду
+            "total_price": float(order.total_price),
+            "status": order.status.name if hasattr(order.status, 'name') else order.status,
+            "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
+        })
+
+    return jsonify(result), 200
+
+
+@admin_bp.route('/orders/<int:order_id>/status', methods=['PATCH'])
+@admin_required()
+def update_order_status(order_id):
+    data = request.get_json()
+    new_status = data.get('status')
+
+    if not new_status:
+        return jsonify({"error": "Status is required"}), 400
+
+    order = Order.query.get(order_id)
+    if not order:
+        return jsonify({"error": "Order not found"}), 404
+
+    # Змінюємо статус і зберігаємо в БД
+    order.status = new_status
+    db.session.commit()
+
+    # Broadcast повідомлення через WebSocket всім клієнтам
+    socketio.emit('order_status_update', {
+        'order_id': order.id,
+        'new_status': new_status
+    })
+
+    # TODO: Тікет по Celery (Email/Telegram) буде додано сюди пізніше
+
+    return jsonify({"message": f"Order {order_id} updated successfully to {new_status}"}), 200

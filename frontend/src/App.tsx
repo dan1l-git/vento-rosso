@@ -4,11 +4,9 @@ import { Configurator } from './pages/Configurator';
 import { Checkout } from './pages/Checkout';
 import { Cabinet } from './pages/Cabinet';
 import { Auth } from './pages/Auth';
+import { Admin } from './pages/Admin';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-
-// Тимчасові заглушки для тих сторінок, які ми ще не зробили
-const Admin = () => <h1 className="text-3xl font-bold">Admin Dashboard</h1>;
 
 function App() {
   return (
