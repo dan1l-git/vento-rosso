@@ -9,6 +9,14 @@ from werkzeug.utils import secure_filename
 
 from app import socketio
 
+from celery import chain, group
+from tasks import (
+    send_order_status_notification,
+    generate_contract_pdf_task,
+    send_pdf_to_telegram_task,
+    send_pdf_via_email_task
+)
+
 admin_bp = Blueprint('admin', __name__)
 
 UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static', 'uploads')
@@ -249,6 +257,47 @@ def update_order_status(order_id):
         'new_status': new_status
     })
 
-    # TODO: Тікет по Celery (Email/Telegram) буде додано сюди пізніше
+    try:
+        # Збираємо необхідні дані для тасок
+        user_email = order.user.email if order.user else "Unknown Client"
+
+        # Намагаємося дістати ім'я, якщо ні - використовуємо email
+        if order.user and order.user.first_name:
+            client_name = f"{order.user.first_name} {order.user.last_name}".strip()
+        else:
+            client_name = user_email
+
+        car_name = f"{order.trim.car.brand} {order.trim.car.model_name}" if order.trim and order.trim.car else "Custom Configuration"
+
+        # 1. ЗАВЖДИ відправляємо базове сповіщення в Telegram про зміну статусу
+        send_order_status_notification.delay(
+            order_id=order.id,
+            status=new_status,
+            client_name=client_name
+        )
+
+        # 2. ЯКЩО статус READY, запускаємо генерацію PDF та розсилку
+        if new_status == 'READY':
+            # Створюємо Workflow (ланцюжок): спочатку генеруємо PDF,
+            # потім паралельно (через group) відправляємо в Telegram та на Email.
+            # Шлях до файлу (pdf_filepath) автоматично передасться з першої таски в дві наступні!
+            pdf_workflow = chain(
+                generate_contract_pdf_task.s(
+                    order_id=order.id,
+                    client_name=client_name,
+                    car_name=car_name,
+                    total_price=float(order.total_price)
+                ),
+                group(
+                    send_pdf_to_telegram_task.s(order_id=order.id),
+                    send_pdf_via_email_task.s(order_id=order.id, client_email=user_email)
+                )
+            )
+
+            pdf_workflow.apply_async()
+
+    except Exception as e:
+        # Логуємо помилку, щоб не зламати клієнтський запит, якщо Redis впав
+        print(f"Error dispatching Celery tasks for order {order.id}: {e}")
 
     return jsonify({"message": f"Order {order_id} updated successfully to {new_status}"}), 200
