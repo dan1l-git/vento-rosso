@@ -7,6 +7,7 @@ import { Auth } from './pages/Auth';
 import { Admin } from './pages/Admin';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { Analytics } from './pages/Analytics';
 
 function App() {
   return (
@@ -20,6 +21,11 @@ function App() {
             <Route path="auth" element={<Auth />} />
 
             {/* Захищені роути */}
+            <Route path="admin/analytics" element={
+                <ProtectedRoute requiredRole="ADMIN">
+                    <Analytics />
+                </ProtectedRoute>
+            } />
             <Route path="cabinet" element={
               <ProtectedRoute>
                 <Cabinet />

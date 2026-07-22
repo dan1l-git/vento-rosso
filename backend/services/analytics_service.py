@@ -7,6 +7,10 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import seaborn as sns
+import threading
+
+# Глобальний замок для Matplotlib
+chart_lock = threading.Lock()
 
 
 class AnalyticsService:
@@ -158,28 +162,29 @@ class AnalyticsService:
         # Перетворюємо Series назад у DataFrame для зручного малювання в Seaborn
         revenue_df = monthly_revenue.reset_index()
 
-        plt.figure(figsize=(10, 5))
-        sns.set_theme(style="whitegrid")
+        with chart_lock:
+            plt.figure(figsize=(10, 5))
+            sns.set_theme(style="whitegrid")
 
-        ax = sns.lineplot(
-            data=revenue_df,
-            x='created_at',
-            y='total_price',
-            marker='o',
-            color='#dc3545',
-            linewidth=2.5
-        )
+            ax = sns.lineplot(
+                data=revenue_df,
+                x='created_at',
+                y='total_price',
+                marker='o',
+                color='#dc3545',
+                linewidth=2.5
+            )
 
-        plt.title('Динаміка доходу по місяцях', fontsize=16, pad=15)
-        plt.xlabel('Дата', fontsize=12)
-        plt.ylabel('Дохід (USD)', fontsize=12)
-        plt.xticks(rotation=45)
-        plt.tight_layout()
+            plt.title('Динаміка доходу по місяцях', fontsize=16, pad=15)
+            plt.xlabel('Дата', fontsize=12)
+            plt.ylabel('Дохід (USD)', fontsize=12)
+            plt.xticks(rotation=45)
+            plt.tight_layout()
 
-        buf = io.BytesIO()
-        plt.savefig(buf, format='png', dpi=100)
-        plt.close()
-        buf.seek(0)
+            buf = io.BytesIO()
+            plt.savefig(buf, format='png', dpi=100)
+            plt.close()
+            buf.seek(0)
 
         return base64.b64encode(buf.read()).decode('utf-8')
 
@@ -206,29 +211,30 @@ class AnalyticsService:
         # Будуємо таблицю спряженості (cross-tabulation/co-occurrence matrix)
         co_occurrence = pd.crosstab(merged['option_name_x'], merged['option_name_y'])
 
-        plt.figure(figsize=(9, 7))
-        sns.set_theme(style="white")
+        with chart_lock:
+            plt.figure(figsize=(9, 7))
+            sns.set_theme(style="white")
 
-        # Малюємо теплову карту за допомогою Seaborn
-        sns.heatmap(
-            co_occurrence,
-            annot=True,
-            fmt="d",
-            cmap="YlOrRd",
-            square=True,
-            cbar_kws={'label': 'Кількість спільних замовлень'}
-        )
+            # Малюємо теплову карту за допомогою Seaborn
+            sns.heatmap(
+                co_occurrence,
+                annot=True,
+                fmt="d",
+                cmap="YlOrRd",
+                square=True,
+                cbar_kws={'label': 'Кількість спільних замовлень'}
+            )
 
-        plt.title('Матриця сумісності та спільного вибору опцій (Co-occurrence)', fontsize=14, pad=15)
-        plt.xlabel('Обрана опція', fontsize=11)
-        plt.ylabel('Обрана опція', fontsize=11)
-        plt.xticks(rotation=45, ha='right')
-        plt.tight_layout()
+            plt.title('Матриця сумісності та спільного вибору опцій (Co-occurrence)', fontsize=14, pad=15)
+            plt.xlabel('Обрана опція', fontsize=11)
+            plt.ylabel('Обрана опція', fontsize=11)
+            plt.xticks(rotation=45, ha='right')
+            plt.tight_layout()
 
-        # Запис у буфер пам'яті
-        buf = io.BytesIO()
-        plt.savefig(buf, format='png', dpi=100)
-        plt.close()
-        buf.seek(0)
+            # Запис у буфер пам'яті
+            buf = io.BytesIO()
+            plt.savefig(buf, format='png', dpi=100)
+            plt.close()
+            buf.seek(0)
 
         return base64.b64encode(buf.read()).decode('utf-8')
