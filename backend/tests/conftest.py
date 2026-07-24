@@ -1,21 +1,23 @@
 import pytest
+
 from app import app as flask_app
 from database import db
 
+
 @pytest.fixture
 def app():
-    # Налаштовуємо Flask для тестування з тимчасовою базою в оперативній пам'яті
+    # Configure Flask for testing with an in-memory temporary database
     flask_app.config.update({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
         "WTF_CSRF_ENABLED": False
     })
 
-    # Створюємо контекст додатка
+    # Create an application context
     with flask_app.app_context():
-        # Створюємо всі таблиці у порожній тестовій базі
+        # Create all tables in the empty test database
         db.create_all()
         yield flask_app
-        # Після виконання тесту - видаляємо базу
+        # Drop the database after the test execution
         db.session.remove()
         db.drop_all()

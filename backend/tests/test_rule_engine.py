@@ -1,20 +1,20 @@
-from services.rule_engine import RuleEngine
-from models import Option, CompatibilityRule, Car, OptionCategory
 from database import db
+from models import Car, CompatibilityRule, Option, OptionCategory
+from services.rule_engine import RuleEngine
 
 
 def test_rule_engine_requires(app):
-    """Тест перевіряє, чи правильно спрацьовує правило REQUIRES"""
+    """Tests whether the REQUIRES rule triggers correctly."""
 
-    # 1. SETUP: Створюємо машину та категорії
+    # 1. SETUP: Create a car and categories
     dummy_car = Car(brand="TestBrand", model_name="TestModel", base_price=10000)
     cat_engine = OptionCategory(name="Engines")
     cat_color = OptionCategory(name="Colors")
 
     db.session.add_all([dummy_car, cat_engine, cat_color])
-    db.session.commit()  # Зберігаємо, щоб отримати їхні ID
+    db.session.commit()  # Save to get their IDs
 
-    # Створюємо опції, прив'язуючи їх до щойно створених категорій
+    # Create options, linking them to the newly created categories
     opt_engine = Option(name="V8 Engine", category_id=cat_engine.id, base_price=5000)
     opt_color = Option(name="Cherry Red", category_id=cat_color.id, base_price=500)
     db.session.add_all([opt_engine, opt_color])
@@ -41,9 +41,9 @@ def test_rule_engine_requires(app):
 
 
 def test_rule_engine_excludes(app):
-    """Тест перевіряє, чи правильно спрацьовує правило EXCLUDES"""
+    """Tests whether the EXCLUDES rule triggers correctly."""
 
-    # 1. SETUP: Створюємо машину та КАТЕГОРІЇ
+    # 1. SETUP: Create a car and CATEGORIES
     dummy_car = Car(brand="TestBrand", model_name="TestModel", base_price=10000)
     cat_bumpers = OptionCategory(name="Bumpers")
     cat_exhaust = OptionCategory(name="Exhausts")
@@ -51,7 +51,7 @@ def test_rule_engine_excludes(app):
     db.session.add_all([dummy_car, cat_bumpers, cat_exhaust])
     db.session.commit()
 
-    # Створюємо опції, використовуючи ID нових категорій
+    # Create options using the IDs of the new categories
     opt_base_bumper = Option(name="Base Bumper", category_id=cat_bumpers.id, base_price=0)
     opt_sport_exhaust = Option(name="Sport Exhaust", category_id=cat_exhaust.id, base_price=1000)
     db.session.add_all([opt_base_bumper, opt_sport_exhaust])
