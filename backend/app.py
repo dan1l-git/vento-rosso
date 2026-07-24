@@ -7,11 +7,6 @@ from flask_migrate import Migrate
 from flask_socketio import SocketIO
 
 from database import db
-import models
-from routes.admin import admin_bp
-from routes.analytics import analytics_bp
-from routes.auth import auth_bp
-from routes.client import client_bp
 
 
 def make_celery(app):
@@ -78,6 +73,11 @@ def handle_connect():
 @socketio.on('disconnect')
 def handle_disconnect():
     print("❌ Frontend disconnected from WebSocket")
+
+from routes.admin import admin_bp
+from routes.analytics import analytics_bp
+from routes.auth import auth_bp
+from routes.client import client_bp
 
 # Register Blueprints
 app.register_blueprint(auth_bp, url_prefix='/api/auth')

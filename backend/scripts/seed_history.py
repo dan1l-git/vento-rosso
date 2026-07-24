@@ -3,16 +3,20 @@ import os
 import random
 from datetime import datetime, timedelta
 
-# Додаємо кореневу папку backend до шляху
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from faker import Faker
 from app import app
 from database import db
+
 from models import (
     User, Car, Trim, OptionCategory, Option, TrimOption,
-    CompatibilityRule, RuleType, Order, OrderOption, OrderStatus
+    CompatibilityRule, Order, OrderOption
 )
+
+from enums.order_status import OrderStatus
+from enums.rule_type import RuleType
+
 from werkzeug.security import generate_password_hash
 from services.price_calculator import PriceCalculator
 
