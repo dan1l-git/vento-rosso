@@ -1,12 +1,13 @@
 import enum
 import uuid
 from datetime import datetime
-from database import db
+
 from sqlalchemy.dialects.postgresql import UUID
 
+from database import db
 
 # ==========================================
-# ENUMS (Довідники для статусів та правил)
+# ENUMS (Dictionaries for statuses and rules)
 # ==========================================
 class OrderStatus(enum.Enum):
     PENDING = "PENDING"
@@ -15,14 +16,12 @@ class OrderStatus(enum.Enum):
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
 
-
 class RuleType(enum.Enum):
     REQUIRES = "REQUIRES"
     EXCLUDES = "EXCLUDES"
 
-
 # ==========================================
-# КОРИСТУВАЧІ ТА АНАЛІТИКА
+# USERS AND ANALYTICS
 # ==========================================
 class User(db.Model):
     __tablename__ = 'users'
@@ -38,7 +37,6 @@ class User(db.Model):
     orders = db.relationship('Order', backref='user', lazy=True)
     sessions = db.relationship('VisitorSession', backref='user', lazy=True)
 
-
 class VisitorSession(db.Model):
     __tablename__ = 'visitor_sessions'
     session_id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -47,9 +45,8 @@ class VisitorSession(db.Model):
     started_at = db.Column(db.DateTime, default=datetime.utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
-
 # ==========================================
-# ГОЛОВНА ІЄРАРХІЯ (Каталог)
+# MAIN HIERARCHY (Catalog)
 # ==========================================
 class Car(db.Model):
     __tablename__ = 'cars'
@@ -62,7 +59,6 @@ class Car(db.Model):
     trims = db.relationship('Trim', backref='car', lazy=True, cascade="all, delete-orphan")
     rules = db.relationship('CompatibilityRule', backref='car', lazy=True, cascade="all, delete-orphan")
 
-
 class Trim(db.Model):
     __tablename__ = 'trims'
     id = db.Column(db.Integer, primary_key=True)
@@ -72,9 +68,8 @@ class Trim(db.Model):
 
     options = db.relationship('TrimOption', backref='trim', lazy=True, cascade="all, delete-orphan")
 
-
 # ==========================================
-# СИСТЕМА ОПЦІЙ ТА ГНУЧКЕ ЦІНОУТВОРЕННЯ
+# OPTIONS SYSTEM AND FLEXIBLE PRICING
 # ==========================================
 class OptionCategory(db.Model):
     __tablename__ = 'option_categories'
@@ -83,7 +78,6 @@ class OptionCategory(db.Model):
     ui_type = db.Column(db.String(50))
 
     options = db.relationship('Option', backref='category', lazy=True)
-
 
 class Option(db.Model):
     __tablename__ = 'options'
@@ -94,7 +88,6 @@ class Option(db.Model):
     visual_asset_url = db.Column(db.String(255), nullable=True)
     hex_code = db.Column(db.String(10), nullable=True)
 
-
 class TrimOption(db.Model):
     __tablename__ = 'trim_options'
     id = db.Column(db.Integer, primary_key=True)
@@ -104,7 +97,6 @@ class TrimOption(db.Model):
     override_price = db.Column(db.Numeric(10, 2), nullable=True)
 
     option = db.relationship('Option')
-
 
 # ==========================================
 # RULE ENGINE
@@ -120,9 +112,8 @@ class CompatibilityRule(db.Model):
     trigger_option = db.relationship('Option', foreign_keys=[trigger_option_id])
     dependent_option = db.relationship('Option', foreign_keys=[dependent_option_id])
 
-
 # ==========================================
-# ЗВ'ЯЗОК З БІЗНЕСОМ (Замовлення)
+# BUSINESS RELATIONS (Orders)
 # ==========================================
 class Order(db.Model):
     __tablename__ = 'orders'
@@ -135,7 +126,6 @@ class Order(db.Model):
 
     configured_options = db.relationship('OrderOption', backref='order', lazy=True, cascade="all, delete-orphan")
     trim = db.relationship('Trim')
-
 
 class OrderOption(db.Model):
     __tablename__ = 'order_options'

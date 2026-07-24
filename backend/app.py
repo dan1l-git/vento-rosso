@@ -1,25 +1,30 @@
 import os
-from flask import Flask, request, jsonify
+
 from celery import Celery
-from flask_migrate import Migrate
+from flask import Flask, request, jsonify
 from flask_jwt_extended import JWTManager
+from flask_migrate import Migrate
 from flask_socketio import SocketIO
 
 from database import db
-
 import models
+from routes.admin import admin_bp
+from routes.analytics import analytics_bp
+from routes.auth import auth_bp
+from routes.client import client_bp
+
 
 def make_celery(app):
     """
-    Створює екземпляр Celery та прив'язує його до конфігурації Flask.
-    Головна фішка: перевизначення класу Task, щоб кожна задача
-    виконувалась всередині контексту Flask (app.app_context).
-    Це дозволить Celery-воркеру вільно читати/писати в базу даних через SQLAlchemy.
+    Creates a Celery instance and binds it to the Flask configuration.
+    Main feature: overriding the Task class so each task executes
+    within the Flask application context (app.app_context).
+    This allows the Celery worker to freely read/write to the database via SQLAlchemy.
     """
     celery = Celery(
         app.import_name,
-        broker=os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0'),
-        backend=os.environ.get('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
+        broker=app.config['CELERY_BROKER_URL'],
+        backend=app.config['CELERY_RESULT_BACKEND']
     )
     celery.conf.update(app.config)
 
@@ -31,49 +36,53 @@ def make_celery(app):
     celery.Task = ContextTask
     return celery
 
+
 app = Flask(__name__)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres_password@db:5432/vento_rosso')
+# Configuration via environment variables
+db_user = os.getenv('POSTGRES_USER', 'postgres')
+db_password = os.getenv('POSTGRES_PASSWORD', 'postgres_password')
+db_name = os.getenv('POSTGRES_DB', 'vento_rosso')
+
+# Construct the Database URL from the environment variables
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv(
+    'DATABASE_URL',
+    f"postgresql://{db_user}:{db_password}@db:5432/{db_name}"
+)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-app.config['CELERY_BROKER_URL'] = os.getenv('CELERY_BROKER_URL', 'redis://redis:6379/0')
-app.config['CELERY_RESULT_BACKEND'] = os.getenv('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
+# Use REDIS_URL for Celery configuration
+redis_url = os.getenv('REDIS_URL', 'redis://redis:6379/0')
+app.config['CELERY_BROKER_URL'] = redis_url
+app.config['CELERY_RESULT_BACKEND'] = redis_url
 
-# Конфігурація JWT
-app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'super-secret-vento-key-change-in-prod')
+app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY')
+
+
 jwt = JWTManager(app)
-
 socketio = SocketIO(app, cors_allowed_origins="*")
 
-# Ініціалізація бд та міграцій
+# Initialize database and migrations
 db.init_app(app)
 migrate = Migrate(app, db)
 
 celery_app = make_celery(app)
+
+# Import tasks after creating celery_app to avoid circular imports
 import tasks
 
 @socketio.on('connect')
 def handle_connect():
-    print("✅ Фронтенд успішно підключився до WebSocket!")
+    print("✅ Frontend successfully connected to WebSocket!")
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    print("❌ Фронтенд відключився від WebSocket")
+    print("❌ Frontend disconnected from WebSocket")
 
-# Реєстрація Blueprint для авторизації
-from routes.auth import auth_bp
+# Register Blueprints
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
-
-# Реєстрація Blueprint для адмінки
-from routes.admin import admin_bp
 app.register_blueprint(admin_bp, url_prefix='/api/admin')
-
-# Реєстрація Blueprint для публічного клієнтського API
-from routes.client import client_bp
 app.register_blueprint(client_bp, url_prefix='/api')
-
-# Реєстрація Blueprint для аналітики
-from routes.analytics import analytics_bp
 app.register_blueprint(analytics_bp)
 
 @app.route('/api/health', methods=['GET'])
