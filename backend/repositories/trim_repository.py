@@ -1,0 +1,20 @@
+from models import Trim, TrimOption
+from .base_repository import BaseRepository
+
+class TrimRepository(BaseRepository):
+    def __init__(self):
+        super().__init__(Trim)
+
+    def check_option_linked(self, trim_id, option_id):
+        """Check if the option is already linked to the trim."""
+        return TrimOption.query.filter_by(trim_id=trim_id, option_id=option_id).first()
+
+    def link_option(self, trim_id, option_id, is_default=False, override_price=None):
+        """Create M:N relationship between Trim and Option."""
+        new_link = TrimOption(
+            trim_id=trim_id,
+            option_id=option_id,
+            is_default=is_default,
+            override_price=override_price
+        )
+        return self.save(new_link)

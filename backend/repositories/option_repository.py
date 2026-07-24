@@ -1,0 +1,10 @@
+from models import Option, OptionCategory
+from .base_repository import BaseRepository
+
+class OptionRepository(BaseRepository):
+    def __init__(self):
+        super().__init__(Option)
+
+    def get_category_by_id(self, category_id):
+        """Helper method to handle categories through the same repository."""
+        return OptionCategory.query.get(category_id)

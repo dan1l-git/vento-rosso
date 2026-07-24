@@ -1,0 +1,18 @@
+from models import Car
+from sqlalchemy.orm import joinedload
+from .base_repository import BaseRepository
+
+class CarRepository(BaseRepository):
+    def __init__(self):
+        super().__init__(Car)
+
+    def get_active_cars(self):
+        return self.model.query.filter_by(is_active=True).all()
+
+    def get_car_with_trims(self, car_id, active_only=True):
+        query = self.model.query.options(joinedload(Car.trims))
+        if active_only:
+            query = query.filter_by(id=car_id, is_active=True)
+        else:
+            query = query.filter_by(id=car_id)
+        return query.first()
