@@ -78,12 +78,23 @@ from routes.admin import admin_bp
 from routes.analytics import analytics_bp
 from routes.auth import auth_bp
 from routes.client import client_bp
+# new resource-based routes
+from routes.users import users_bp
+from routes.cars import cars_bp
+from routes.options import options_bp
+from routes.orders import orders_bp
 
 # Register Blueprints
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
 app.register_blueprint(admin_bp, url_prefix='/api/admin')
 app.register_blueprint(client_bp, url_prefix='/api')
 app.register_blueprint(analytics_bp)
+
+# New resource-based routes
+app.register_blueprint(users_bp, url_prefix='/api/users')
+app.register_blueprint(cars_bp, url_prefix='/api/cars')
+app.register_blueprint(options_bp, url_prefix='/api/options')
+app.register_blueprint(orders_bp, url_prefix='/api/orders')
 
 @app.route('/api/health', methods=['GET'])
 def health_check():
