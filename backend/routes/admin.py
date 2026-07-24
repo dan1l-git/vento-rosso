@@ -1,28 +1,28 @@
 import os
-from flask import Blueprint, request, jsonify
-from database import db
 
-from models import Car, Trim, OptionCategory, Option, TrimOption, User, Order, OrderOption
+from celery import chain, group
+from flask import Blueprint, jsonify, request
 from werkzeug.security import generate_password_hash
-from utils.decorators import admin_required
 from werkzeug.utils import secure_filename
 
 from app import socketio
-
-from celery import chain, group
+from database import db
+from models import Car, Option, OptionCategory, Order, OrderOption, Trim, TrimOption, User
 from tasks import (
-    send_order_status_notification,
     generate_contract_pdf_task,
+    send_order_status_notification,
     send_pdf_to_telegram_task,
     send_pdf_via_email_task
 )
+from utils.decorators import admin_required
 
 admin_bp = Blueprint('admin', __name__)
 
 UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static', 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# Управління автомобілями (CARS)
+
+# Car Management (CARS)
 @admin_bp.route('/cars', methods=['POST'])
 @admin_required()
 def create_car():
@@ -47,7 +47,7 @@ def create_car():
 @admin_bp.route('/cars', methods=['GET'])
 @admin_required()
 def get_all_cars_admin():
-    # Адмін бачить всі авто, навіть неактивні
+    # Admin sees all cars, even inactive ones
     cars = Car.query.all()
     result = []
     for car in cars:
@@ -60,7 +60,8 @@ def get_all_cars_admin():
         })
     return jsonify(result), 200
 
-# Управління комплектаціями (TRIMS)
+
+# Trim Management (TRIMS)
 @admin_bp.route('/cars/<int:car_id>/trims', methods=['POST'])
 @admin_required()
 def add_trim_to_car(car_id):
@@ -84,7 +85,8 @@ def add_trim_to_car(car_id):
     return jsonify(
         {"message": f"Trim '{new_trim.name}' added to {car.brand} {car.model_name}", "trim_id": new_trim.id}), 201
 
-# Управління категоріями опцій
+
+# Option Category Management
 @admin_bp.route('/categories', methods=['POST'])
 @admin_required()
 def create_category():
@@ -98,29 +100,30 @@ def create_category():
 
     return jsonify({"message": "Category created", "category_id": new_category.id}), 201
 
-# Управління опціями (З ФАЙЛАМИ)
+
+# Option Management (WITH FILES)
 @admin_bp.route('/options', methods=['POST'])
 @admin_required()
 def create_option():
-    # Тут ми приймаємо не JSON, а multipart/form-data!
+    # Here we expect multipart/form-data, not JSON!
     category_id = request.form.get('category_id')
     name = request.form.get('name')
     base_price = request.form.get('base_price')
-    hex_code = request.form.get('hex_code')  # може бути порожнім
+    hex_code = request.form.get('hex_code')  # can be empty
 
     if not category_id or not name or not base_price:
         return jsonify({"error": "Missing required fields: category_id, name, base_price"}), 400
 
     visual_asset_url = None
 
-    # Обробка завантаженого файлу (якщо він є)
+    # Process the uploaded file (if any)
     if 'file' in request.files:
         file = request.files['file']
         if file.filename != '':
             filename = secure_filename(file.filename)
             file_path = os.path.join(UPLOAD_FOLDER, filename)
             file.save(file_path)
-            # Формуємо URL, за яким фронтенд зможе дістати картинку
+            # Generate the URL for the frontend to access the image
             visual_asset_url = f"/static/uploads/{filename}"
 
     new_option = Option(
@@ -136,7 +139,8 @@ def create_option():
 
     return jsonify({"message": "Option created", "option_id": new_option.id, "url": visual_asset_url}), 201
 
-# Прив'язка опцій до комплектацій (M:N)
+
+# Linking options to trims (M:N)
 @admin_bp.route('/trims/<int:trim_id>/options', methods=['POST'])
 @admin_required()
 def link_option_to_trim(trim_id):
@@ -146,7 +150,7 @@ def link_option_to_trim(trim_id):
     if not option_id:
         return jsonify({"error": "Missing option_id"}), 400
 
-    # Перевіряємо, чи не прив'язана ця опція вже до цієї комплектації
+    # Check if this option is already linked to this trim
     existing_link = TrimOption.query.filter_by(trim_id=trim_id, option_id=option_id).first()
     if existing_link:
         return jsonify({"error": "This option is already linked to this trim"}), 409
@@ -155,7 +159,7 @@ def link_option_to_trim(trim_id):
         trim_id=trim_id,
         option_id=option_id,
         is_default=data.get('is_default', False),
-        override_price=data.get('override_price')  # може бути Null
+        override_price=data.get('override_price')  # can be Null
     )
 
     db.session.add(new_link)
@@ -163,25 +167,26 @@ def link_option_to_trim(trim_id):
 
     return jsonify({"message": "Option linked to trim successfully"}), 201
 
-# Управління користувачами (адміністрування)
+
+# User Management (Admin)
 @admin_bp.route('/users', methods=['POST'])
 @admin_required()
 def create_user_direct():
     data = request.get_json()
 
-    # Перевірка на наявність усіх необхідних полів
+    # Check for all required fields
     if not data or not data.get('email') or not data.get('password') or not data.get('role'):
         return jsonify({"error": "Missing required fields: email, password, role"}), 400
 
-    # Перевірка, чи не зайнятий email
+    # Check if email is already taken
     existing_user = User.query.filter_by(email=data['email']).first()
     if existing_user:
         return jsonify({"error": "User with this email already exists"}), 409
 
-    # Безпечне хешування пароля перед збереженням
+    # Securely hash the password before saving
     hashed_password = generate_password_hash(data['password'])
 
-    # Створення нового користувача
+    # Create a new user
     new_user = User(
         email=data['email'],
         password_hash=hashed_password,
@@ -198,15 +203,16 @@ def create_user_direct():
         "user_id": new_user.id
     }), 201
 
+
 @admin_bp.route('/orders', methods=['GET'])
 @admin_required()
 def get_all_orders():
-    # Дістаємо всі замовлення, сортуючи від найновіших до найстаріших
+    # Fetch all orders, sorting from newest to oldest
     orders = Order.query.order_by(Order.created_at.desc()).all()
 
     result = []
     for order in orders:
-        # Безпечне отримання даних (клієнт може бути видалений або це guest)
+        # Safely fetch data (client might be deleted or is a guest)
         user_email = order.user.email if order.user else "Unknown Client"
 
         car_name = "Custom Configuration"
@@ -218,14 +224,14 @@ def get_all_orders():
 
         for item in order_options:
             if item.option:
-                # Формуємо рядок: "Назва опції ($Ціна)"
+                # Format string: "Option Name ($Price)"
                 selected_options_list.append(f"{item.option.name} (${item.fixed_price})")
 
         result.append({
             "id": order.id,
             "user_email": user_email,
             "car_name": car_name,
-            "options": selected_options_list,  # <--- Нове поле для фронтенду
+            "options": selected_options_list,  # <--- New field for frontend
             "total_price": float(order.total_price),
             "status": order.status.name if hasattr(order.status, 'name') else order.status,
             "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
@@ -247,21 +253,21 @@ def update_order_status(order_id):
     if not order:
         return jsonify({"error": "Order not found"}), 404
 
-    # Змінюємо статус і зберігаємо в БД
+    # Update status and save to DB
     order.status = new_status
     db.session.commit()
 
-    # Broadcast повідомлення через WebSocket всім клієнтам
+    # Broadcast WebSocket message to all clients
     socketio.emit('order_status_update', {
         'order_id': order.id,
         'new_status': new_status
     })
 
     try:
-        # Збираємо необхідні дані для тасок
+        # Gather necessary data for tasks
         user_email = order.user.email if order.user else "Unknown Client"
 
-        # Намагаємося дістати ім'я, якщо ні - використовуємо email
+        # Try to get the name, fallback to email
         if order.user and order.user.first_name:
             client_name = f"{order.user.first_name} {order.user.last_name}".strip()
         else:
@@ -269,18 +275,18 @@ def update_order_status(order_id):
 
         car_name = f"{order.trim.car.brand} {order.trim.car.model_name}" if order.trim and order.trim.car else "Custom Configuration"
 
-        # 1. ЗАВЖДИ відправляємо базове сповіщення в Telegram про зміну статусу
+        # 1. ALWAYS send a basic Telegram notification about status change
         send_order_status_notification.delay(
             order_id=order.id,
             status=new_status,
             client_name=client_name
         )
 
-        # 2. ЯКЩО статус READY, запускаємо генерацію PDF та розсилку
+        # 2. IF status is READY, trigger PDF generation and dispatch
         if new_status == 'READY':
-            # Створюємо Workflow (ланцюжок): спочатку генеруємо PDF,
-            # потім паралельно (через group) відправляємо в Telegram та на Email.
-            # Шлях до файлу (pdf_filepath) автоматично передасться з першої таски в дві наступні!
+            # Create a Workflow (chain): first generate PDF,
+            # then process in parallel (via group) sending to Telegram and Email.
+            # The file path (pdf_filepath) is automatically passed from the first task to the next two!
             pdf_workflow = chain(
                 generate_contract_pdf_task.s(
                     order_id=order.id,
@@ -297,7 +303,7 @@ def update_order_status(order_id):
             pdf_workflow.apply_async()
 
     except Exception as e:
-        # Логуємо помилку, щоб не зламати клієнтський запит, якщо Redis впав
+        # Log the error so the client request doesn't fail if Redis is down
         print(f"Error dispatching Celery tasks for order {order.id}: {e}")
 
     return jsonify({"message": f"Order {order_id} updated successfully to {new_status}"}), 200

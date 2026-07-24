@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify
+
 from services.analytics_service import AnalyticsService
 
 analytics_bp = Blueprint('analytics_bp', __name__)
@@ -7,7 +8,7 @@ analytics_bp = Blueprint('analytics_bp', __name__)
 @analytics_bp.route('/api/analytics/summary', methods=['GET'])
 def get_analytics_summary():
     """
-    Повертає загальне зведення бізнес-метрик.
+    Returns a general summary of business metrics.
     """
     financials = AnalyticsService.get_financial_summary()
     cohort = AnalyticsService.get_cohort_analysis()
@@ -24,7 +25,7 @@ def get_analytics_summary():
 @analytics_bp.route('/api/analytics/forecast', methods=['GET'])
 def get_sales_forecast():
     """
-    Повертає предиктивний прогноз продажів на наступний місяць.
+    Returns a predictive sales forecast for the next month.
     """
     forecast_data = AnalyticsService.get_sales_forecast()
 
@@ -33,10 +34,11 @@ def get_sales_forecast():
         "data": forecast_data
     }), 200
 
+
 @analytics_bp.route('/api/analytics/charts/sales-trend', methods=['GET'])
 def get_sales_trend_chart():
     """
-    Повертає згенерований графік продажів у форматі Base64.
+    Returns the generated sales trend chart in Base64 format.
     """
     chart_base64 = AnalyticsService.generate_sales_trend_chart()
 
@@ -55,9 +57,12 @@ def get_sales_trend_chart():
         }
     }), 200
 
+
 @analytics_bp.route('/api/analytics/charts/options-heatmap', methods=['GET'])
 def get_options_heatmap_chart():
-    """Повертає згенеровану теплову карту сумісності опцій у форматі Base64."""
+    """
+    Returns the generated option compatibility heatmap in Base64 format.
+    """
     chart_base64 = AnalyticsService.generate_options_heatmap_chart()
 
     if not chart_base64:
