@@ -1,22 +1,22 @@
+import logging
 import os
 import smtplib
+from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.mime.application import MIMEApplication
-import logging
 from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 
 class EmailService:
-    """Сервіс для відправки email-повідомлень через SMTP."""
+    """Service for sending email messages via SMTP."""
 
     @classmethod
     def _get_smtp_credentials(cls) -> Optional[Tuple[str, int, str, str, str]]:
         """
-        Відповідає виключно за збір та валідацію змінних середовища для SMTP.
-        Повертає кортеж (server, port, user, password, sender) або None.
+        Responsible exclusively for gathering and validating environment variables for SMTP.
+        Returns a tuple (server, port, user, password, sender) or None.
         """
         smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
         smtp_port = int(os.environ.get("SMTP_PORT", 587))
@@ -25,7 +25,7 @@ class EmailService:
         sender_email = os.environ.get("SENDER_EMAIL", smtp_user)
 
         if not smtp_user or not smtp_pass:
-            logger.error("SMTP облікові дані не налаштовані у змінних середовища.")
+            logger.error("SMTP credentials are not configured in environment variables.")
             return None
 
         return smtp_server, smtp_port, smtp_user, smtp_pass, sender_email
@@ -33,7 +33,7 @@ class EmailService:
     @classmethod
     def _build_base_message(cls, sender_email: str, to_email: str, subject: str, body_html: str) -> MIMEMultipart:
         """
-        Відповідає виключно за формування базового контейнера повідомлення (заголовки + тіло).
+        Responsible exclusively for forming the base message container (headers + body).
         """
         msg = MIMEMultipart()
         msg['From'] = sender_email
@@ -45,7 +45,7 @@ class EmailService:
     @classmethod
     def _attach_document(cls, msg: MIMEMultipart, file_path: str) -> bool:
         """
-        Відповідає виключно за читання файлу з диска та його прикріплення до повідомлення.
+        Responsible exclusively for reading a file from the disk and attaching it to the message.
         """
         try:
             with open(file_path, 'rb') as f:
@@ -54,35 +54,35 @@ class EmailService:
                 msg.attach(part)
             return True
         except Exception as e:
-            logger.error(f"Помилка читання файлу для email-вкладення: {e}")
+            logger.error(f"Error reading file for email attachment: {e}")
             return False
 
     @classmethod
     def send_contract(cls, to_email: str, subject: str, body_html: str, pdf_path: str) -> bool:
         """
-        Метод-Оркестратор. Керує процесом збірки та відправляє лист через SMTP.
+        Orchestrator method. Manages the assembly process and sends the email via SMTP.
         """
-        # 1. Отримуємо доступи
+        # 1. Get credentials
         credentials = cls._get_smtp_credentials()
         if not credentials:
             return False
         smtp_server, smtp_port, smtp_user, smtp_pass, sender_email = credentials
 
-        # 2. Будуємо лист
+        # 2. Build the email
         msg = cls._build_base_message(sender_email, to_email, subject, body_html)
 
-        # 3. Прикріплюємо файл
+        # 3. Attach the file
         if not cls._attach_document(msg, pdf_path):
             return False
 
-        # 4. Відправляємо
+        # 4. Send
         try:
             with smtplib.SMTP(smtp_server, smtp_port) as server:
                 server.starttls()
                 server.login(smtp_user, smtp_pass)
                 server.send_message(msg)
-            logger.info(f"Email з договором успішно відправлено на {to_email}")
+            logger.info(f"Email with contract successfully sent to {to_email}")
             return True
         except Exception as e:
-            logger.error(f"Помилка з'єднання/відправки SMTP: {e}")
+            logger.error(f"SMTP connection/sending error: {e}")
             return False

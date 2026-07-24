@@ -1,42 +1,44 @@
-import pandas as pd
-from database import db
-from sqlalchemy import text
-import io
 import base64
+import io
+import threading
+
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
-import threading
+from sqlalchemy import text
 
-# Глобальний замок для Matplotlib
+from database import db
+
+# Global lock for Matplotlib to prevent thread race conditions
 chart_lock = threading.Lock()
 
 
 class AnalyticsService:
-    """Сервіс для обробки даних та бізнес-аналітики за допомогою Pandas."""
+    """Service for data processing and business analytics using Pandas."""
 
     @staticmethod
     def get_financial_summary() -> dict:
         """
-        Розраховує ключові фінансові метрики на основі історії замовлень.
+        Calculates key financial metrics based on order history.
         """
-        # Використовуємо raw SQL для швидкої вибірки тільки потрібних колонок
+        # Using raw SQL for fast retrieval of only required columns
         query = text("""
                      SELECT id, total_price, status, created_at
                      FROM orders
                      """)
 
-        # Завантажуємо дані з PostgreSQL прямо в Pandas DataFrame
+        # Load data from PostgreSQL directly into a Pandas DataFrame
         df = pd.read_sql_query(query, con=db.engine)
 
         if df.empty:
             return {"message": "Немає даних для аналізу"}
 
-        # Фільтруємо тільки успішні замовлення для фінансових розрахунків
+        # Filter only successful orders for financial calculations
         completed_orders = df[df['status'] == 'COMPLETED']
 
-        # Якщо успішних замовлень немає, повертаємо нулі
+        # If there are no successful orders, return zeros
         if completed_orders.empty:
             return {
                 "total_revenue": 0,
@@ -44,12 +46,12 @@ class AnalyticsService:
                 "total_completed_orders": 0
             }
 
-        # Рахуємо метрики (Pandas робить це миттєво завдяки векторизації)
+        # Calculate metrics (Pandas does this instantly via vectorization)
         total_revenue = float(completed_orders['total_price'].sum())
         average_check = float(completed_orders['total_price'].mean())
         total_completed = int(completed_orders['id'].count())
 
-        # Рахуємо розподіл за всіма статусами
+        # Calculate the distribution across all statuses
         status_distribution = df['status'].value_counts().to_dict()
 
         return {
@@ -62,7 +64,7 @@ class AnalyticsService:
     @staticmethod
     def get_cohort_analysis() -> dict:
         """
-        Когортний аналіз: середній час (у днях) від реєстрації клієнта до його першого замовлення.
+        Cohort analysis: average time (in days) from client registration to their first order.
         """
         query = text("""
                      SELECT u.id as user_id, u.created_at as registered_at, o.created_at as ordered_at
@@ -76,17 +78,17 @@ class AnalyticsService:
         if df.empty:
             return {"message": "Немає даних для когортного аналізу"}
 
-        # Переконуємось, що колонки з датами мають тип datetime
+        # Ensure that the date columns are of datetime type
         df['registered_at'] = pd.to_datetime(df['registered_at'])
         df['ordered_at'] = pd.to_datetime(df['ordered_at'])
 
-        # Сортуємо за датою замовлення і залишаємо тільки ПЕРШЕ замовлення для кожного клієнта
+        # Sort by order date and keep only the FIRST order for each client
         first_orders = df.sort_values('ordered_at').drop_duplicates(subset=['user_id'], keep='first').copy()
 
-        # Вираховуємо різницю в днях
+        # Calculate the difference in days
         first_orders['days_to_convert'] = (first_orders['ordered_at'] - first_orders['registered_at']).dt.days
 
-        # Прибираємо аномалії (якщо через генератор Faker дата замовлення вийшла раніше реєстрації)
+        # Remove anomalies (e.g., if Faker generated an order date earlier than registration)
         first_orders = first_orders[first_orders['days_to_convert'] >= 0]
 
         average_conversion_days = float(first_orders['days_to_convert'].mean())
@@ -99,9 +101,9 @@ class AnalyticsService:
     @classmethod
     def _get_monthly_revenue_series(cls):
         """
-        Приватний метод (DRY): витягує успішні замовлення з БД,
-        індексує за часом і групує виручку по місяцях.
-        Повертає Pandas Series або None.
+        Private method (DRY): retrieves successful orders from the DB,
+        indexes by time, and groups revenue by month.
+        Returns a Pandas Series or None.
         """
         query = text("""
                      SELECT total_price, created_at
@@ -117,15 +119,15 @@ class AnalyticsService:
         df['created_at'] = pd.to_datetime(df['created_at'])
         df.set_index('created_at', inplace=True)
 
-        # Групуємо і повертаємо готовий Series
+        # Group by month and return the prepared Series
         return df['total_price'].resample('ME').sum()
 
     @classmethod
     def get_sales_forecast(cls) -> dict:
         """
-        Генерує прогноз продажів на основі трендів (Simple Moving Average).
+        Generates a sales forecast based on trends (Simple Moving Average).
         """
-        # Використовуємо наш спільний метод
+        # Use our shared method
         monthly_revenue = cls._get_monthly_revenue_series()
 
         if monthly_revenue is None or len(monthly_revenue) < 3:
@@ -151,15 +153,15 @@ class AnalyticsService:
     @classmethod
     def generate_sales_trend_chart(cls) -> str:
         """
-        Генерує графік тренду продажів за допомогою Seaborn та повертає його як Base64.
+        Generates a sales trend chart using Seaborn and returns it as Base64.
         """
-        # Використовуємо наш спільний метод
+        # Use our shared method
         monthly_revenue = cls._get_monthly_revenue_series()
 
         if monthly_revenue is None:
             return None
 
-        # Перетворюємо Series назад у DataFrame для зручного малювання в Seaborn
+        # Convert Series back to DataFrame for convenient plotting in Seaborn
         revenue_df = monthly_revenue.reset_index()
 
         with chart_lock:
@@ -191,8 +193,8 @@ class AnalyticsService:
     @staticmethod
     def generate_options_heatmap_chart() -> str:
         """
-        Генерує теплову карту (Heatmap) сумісності опцій — як часто клієнти
-        обирають певні додаткові опції разом в одному замовленні (Base64/PNG).
+        Generates a compatibility heatmap for options — how often clients
+        choose specific additional options together in one order (Base64/PNG).
         """
         query = text("""
                      SELECT oo.order_id, o.name AS option_name
@@ -205,17 +207,17 @@ class AnalyticsService:
         if df.empty:
             return None
 
-        # Створюємо матрицю спільного вибору через self-merge по замовленнях
+        # Create a co-occurrence matrix via self-merge on orders
         merged = df.merge(df, on='order_id')
 
-        # Будуємо таблицю спряженості (cross-tabulation/co-occurrence matrix)
+        # Build the cross-tabulation matrix
         co_occurrence = pd.crosstab(merged['option_name_x'], merged['option_name_y'])
 
         with chart_lock:
             plt.figure(figsize=(9, 7))
             sns.set_theme(style="white")
 
-            # Малюємо теплову карту за допомогою Seaborn
+            # Draw the heatmap using Seaborn
             sns.heatmap(
                 co_occurrence,
                 annot=True,
@@ -231,7 +233,7 @@ class AnalyticsService:
             plt.xticks(rotation=45, ha='right')
             plt.tight_layout()
 
-            # Запис у буфер пам'яті
+            # Write to memory buffer
             buf = io.BytesIO()
             plt.savefig(buf, format='png', dpi=100)
             plt.close()
