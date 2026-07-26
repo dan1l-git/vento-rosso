@@ -17,10 +17,14 @@ function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<h1 className="text-3xl font-bold">Welcome to Vento Rosso</h1>} />
             <Route path="configurator" element={<Configurator />} />
-            <Route path="checkout" element={<Checkout />} />
             <Route path="auth" element={<Auth />} />
 
             {/* Захищені роути */}
+            <Route path="checkout" element={
+                <ProtectedRoute>
+                    <Checkout/>
+                </ProtectedRoute>
+            } />
             <Route path="admin/analytics" element={
                 <ProtectedRoute requiredRole="ADMIN">
                     <Analytics />

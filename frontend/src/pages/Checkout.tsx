@@ -37,7 +37,6 @@ export const Checkout = () => {
   useEffect(() => {
     const fetchPricing = async () => {
       try {
-        // Використовуємо існуючий ендпоінт валідації для отримання ціни
         const response = await fetch('/api/configurator/validate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -72,10 +71,13 @@ export const Checkout = () => {
     };
 
     try {
-      // TODO: Заміни URL на правильний ендпоінт створення замовлення з твого бекенду
+      const token = localStorage.getItem('access_token');
       const response = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify(fullOrderData)
       });
 

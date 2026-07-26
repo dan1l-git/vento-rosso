@@ -1,7 +1,5 @@
-import uuid
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
-from werkzeug.security import generate_password_hash
 
 from app import socketio
 from database import db
@@ -25,8 +23,11 @@ user_repo = UserRepository()
 
 # Public order endpoints
 @orders_bp.route('', methods=['POST'])
+@jwt_required()
 def create_order():
     """Create a new car configuration order (supports guest checkout)"""
+    current_user_id = get_jwt_identity()
+    user = user_repo.get_by_id(current_user_id)
     data = request.get_json()
 
     car_id = data.get('car_id')
@@ -41,23 +42,6 @@ def create_order():
     price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
     if not price_data:
         return jsonify({"error": "Invalid configuration"}), 400
-
-    # Find or create user via repository (Guest Checkout)
-    user = user_repo.get_by_email(customer_data.get('email'))
-
-    if not user:
-        try:
-            random_pwd = str(uuid.uuid4())
-            user = user_repo.create(
-                email=customer_data['email'],
-                password_hash=generate_password_hash(random_pwd),
-                first_name=customer_data.get('first_name', ''),
-                last_name=customer_data.get('last_name', ''),
-                phone=customer_data.get('phone', ''),
-                role='CLIENT'
-            )
-        except RepositoryError as e:
-            return jsonify({"error": "Could not create guest user", "details": str(e)}), 400
 
     try:
         # Create order record using repository
