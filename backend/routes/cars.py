@@ -128,3 +128,15 @@ def add_trim_to_car(car_id):
         }), 201
     except RepositoryError as e:
         return jsonify({"error": "Could not add trim", "details": str(e)}), 400
+
+@cars_bp.route('/trims/<int:trim_id>/options', methods=['POST'])
+@admin_required()
+def link_option_to_trim(trim_id):
+    data = request.get_json()
+    option_id = data.get('option_id')
+    if not option_id:
+        return jsonify({"error": "Missing option_id"}), 400
+    if trim_repo.check_option_linked(trim_id, option_id):
+        return jsonify({"error": "This option is already linked to this trim"}), 409
+    trim_repo.link_option(trim_id, option_id, data.get('is_default', False), data.get('override_price'))
+    return jsonify({"message": "Option linked to trim successfully"}), 201
