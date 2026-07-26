@@ -24,7 +24,7 @@ def create_category():
 
     try:
         # Using BaseRepository create method since categories are managed via option_repo context
-        new_category = option_repo.create(
+        new_category = option_repo.create_category(
             name=data['name'],
             ui_type=data.get('ui_type', '')
         )

@@ -8,3 +8,6 @@ class OptionRepository(BaseRepository):
     def get_category_by_id(self, category_id):
         """Helper method to handle categories through the same repository."""
         return OptionCategory.query.get(category_id)
+
+    def create_category(self, **kwargs):
+        return self.save(OptionCategory(**kwargs))
