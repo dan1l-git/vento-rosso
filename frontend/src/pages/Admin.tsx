@@ -25,7 +25,7 @@ export const Admin = () => {
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const res = await fetch('/api/admin/orders', {
+        const res = await fetch('/api/orders/admin/all', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -47,7 +47,7 @@ export const Admin = () => {
     setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
 
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}/status`, {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

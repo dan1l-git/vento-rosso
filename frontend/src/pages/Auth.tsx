@@ -23,7 +23,7 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/auth/check-email', {
+      const res = await fetch('/api/users/check-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
@@ -48,7 +48,7 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
@@ -74,7 +74,7 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch('/api/users/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, first_name: firstName, last_name: lastName, phone })
