@@ -8,6 +8,7 @@ from utils.decorators import admin_required
 
 from services.user_service import UserService
 from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
+from enums.role import Role
 
 # New Blueprint for the Users resource
 users_bp = Blueprint('users', __name__)
@@ -71,7 +72,6 @@ def login():
         }
     }), 200
 
-# Protected endpoints
 @users_bp.route('/', methods=['POST'])
 @admin_required()
 def create_user_direct():
@@ -81,22 +81,24 @@ def create_user_direct():
     if not data or not data.get('email') or not data.get('password') or not data.get('role'):
         return jsonify({"error": "Missing required fields: email, password, role"}), 400
 
-    if user_repo.get_by_email(data['email']):
-        return jsonify({"error": "User with this email already exists"}), 409
-
-    hashed_password = generate_password_hash(data['password'])
+    try:
+        role = Role(data['role'])
+    except ValueError:
+        return jsonify({"error": f"Invalid role: {data['role']}"}), 400
 
     try:
-        new_user = user_repo.create(
-            email=data['email'],
-            password_hash=hashed_password,
-            role=data['role'].upper(),
-            first_name=data.get('first_name', ''),
-            last_name=data.get('last_name', '')
+        new_user = user_service.create_with_role(
+            data['email'],
+            data['password'],
+            data.get('first_name'),
+            data.get('last_name'),
+            role
         )
         return jsonify({
             "message": f"User {new_user.email} created successfully with role {new_user.role}",
             "user_id": new_user.id
         }), 201
+    except EmailAlreadyExistsError as e:
+        return jsonify({"error": str(e)}), 409
     except RepositoryError as e:
         return jsonify({"error": "Could not create user", "details": str(e)}), 400

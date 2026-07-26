@@ -1,6 +1,7 @@
 from repositories.user_repository import UserRepository
 from werkzeug.security import generate_password_hash, check_password_hash
 from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
+from enums.role import Role
 
 class UserService:
     def __init__(self, user_repository: UserRepository):
@@ -26,3 +27,15 @@ class UserService:
             raise InvalidCredentialsError("Invalid email or password")
 
         return user
+
+    def create_with_role(self, email, password, first_name, last_name, role: Role):
+        if self.user_repository.get_by_email(email):
+            raise EmailAlreadyExistsError(f"User with email {email} already exists")
+
+        return self.user_repository.create(
+            email=email,
+            password_hash=generate_password_hash(password),
+            first_name=first_name,
+            last_name=last_name,
+            role=role.value
+        )
