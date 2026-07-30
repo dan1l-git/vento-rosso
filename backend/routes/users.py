@@ -10,7 +10,7 @@ from services.user_service import UserService
 from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
 
 from flask_pydantic import validate
-from schemas.user_schemas import CreateUserRequest
+from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest
 
 # New Blueprint for the Users resource
 users_bp = Blueprint('users', __name__)
@@ -29,19 +29,15 @@ def check_email():
     return jsonify({"exists": user is not None}), 200
 
 @users_bp.route('/register', methods=['POST'])
-def register():
-    data = request.get_json()
-
-    if not data or not data.get('email') or not data.get('password'):
-        return jsonify({"error": "Missing email or password"}), 400
-
+@validate(body=RegisterRequest)
+def register(body: RegisterRequest):
     try:
         user_service.register(
-            data['email'],
-            data['password'],
-            data.get('first_name'),
-            data.get('last_name'),
-            data.get('phone')
+            body.email,
+            body.password,
+            body.first_name,
+            body.last_name,
+            body.phone
         )
         return jsonify({"message": "User registered successfully"}), 201
     except EmailAlreadyExistsError as e:
@@ -50,14 +46,10 @@ def register():
         return jsonify({"error": "Could not register user", "details": str(e)}), 400
 
 @users_bp.route('/login', methods=['POST'])
-def login():
-    data = request.get_json()
-
-    if not data or not data.get('email') or not data.get('password'):
-        return jsonify({"error": "Missing email or password"}), 400
-
+@validate(body=LoginRequest)
+def login(body: LoginRequest):
     try:
-        user = user_service.authenticate(data['email'], data['password'])
+        user = user_service.authenticate(body.email, body.password)
     except InvalidCredentialsError as e:
         return jsonify({"error": str(e)}), 401
 
