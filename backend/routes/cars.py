@@ -5,10 +5,17 @@ from repositories.trim_repository import TrimRepository
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
+from services.car_service import CarService
+from services.exceptions import CarNotFoundError, OptionAlreadyLinkedError
+
+from flask_pydantic import validate
+from schemas.car_schemas import CreateCarRequest, CreateTrimRequest, LinkOptionToTrimRequest
+
 # New Blueprint for the Cars resource
 cars_bp = Blueprint('cars', __name__)
 car_repo = CarRepository()
 trim_repo = TrimRepository()
+car_service = CarService(car_repo, trim_repo)
 
 # Public endpoints
 @cars_bp.route('', methods=['GET'])
@@ -85,19 +92,15 @@ def get_all_cars_admin():
 
 @cars_bp.route('', methods=['POST'])
 @admin_required()
-def create_car():
+@validate(body=CreateCarRequest)
+def create_car(body: CreateCarRequest):
     """Create a new car model"""
-    data = request.get_json()
-
-    if not data or not data.get('brand') or not data.get('model_name') or not data.get('base_price'):
-        return jsonify({"error": "Missing required fields: brand, model_name, base_price"}), 400
-
     try:
-        new_car = car_repo.create(
-            brand=data['brand'],
-            model_name=data['model_name'],
-            base_price=data['base_price'],
-            is_active=data.get('is_active', True)
+        new_car = car_service.create_car(
+            body.brand,
+            body.model_name,
+            body.base_price,
+            body.is_active
         )
         return jsonify({"message": "Car created successfully", "car_id": new_car.id}), 201
     except RepositoryError as e:
@@ -106,37 +109,37 @@ def create_car():
 
 @cars_bp.route('/<int:car_id>/trims', methods=['POST'])
 @admin_required()
-def add_trim_to_car(car_id):
+@validate(body=CreateTrimRequest)
+def add_trim_to_car(car_id, body: CreateTrimRequest):
     """Add a new trim level to a specific car"""
-    car = car_repo.get_by_id(car_id)
-    if not car:
-        return jsonify({"error": "Car not found"}), 404
-
-    data = request.get_json()
-    if not data or not data.get('name'):
-        return jsonify({"error": "Missing required field: name"}), 400
-
     try:
-        new_trim = trim_repo.create(
-            car_id=car.id,
-            name=data['name'],
-            additional_cost=data.get('additional_cost', 0.00)
+        new_trim = car_service.add_trim_to_car(
+            car_id,
+            body.name,
+            body.additional_cost
         )
         return jsonify({
-            "message": f"Trim '{new_trim.name}' added to {car.brand} {car.model_name}",
+            "message": f"Trim '{new_trim.name}' added to car id: {car_id}",
             "trim_id": new_trim.id
         }), 201
+    except CarNotFoundError as e:
+        return jsonify({"error": "Could not add trim to car", "details": str(e)}), 404
     except RepositoryError as e:
         return jsonify({"error": "Could not add trim", "details": str(e)}), 400
 
 @cars_bp.route('/trims/<int:trim_id>/options', methods=['POST'])
 @admin_required()
-def link_option_to_trim(trim_id):
-    data = request.get_json()
-    option_id = data.get('option_id')
-    if not option_id:
-        return jsonify({"error": "Missing option_id"}), 400
-    if trim_repo.check_option_linked(trim_id, option_id):
-        return jsonify({"error": "This option is already linked to this trim"}), 409
-    trim_repo.link_option(trim_id, option_id, data.get('is_default', False), data.get('override_price'))
-    return jsonify({"message": "Option linked to trim successfully"}), 201
+@validate(body=LinkOptionToTrimRequest)
+def link_option_to_trim(trim_id, body: LinkOptionToTrimRequest):
+    try:
+        car_service.link_option_to_trim(
+            trim_id,
+            body.option_id,
+            body.is_default,
+            body.override_price
+        )
+        return jsonify({"message": f"Option #{body.option_id} linked to trim #{trim_id} successfully"}), 201
+    except OptionAlreadyLinkedError as e:
+        return jsonify({"error": f"Option #{body.option_id} already linked to trim #{trim_id}"}), 409
+    except RepositoryError as e:
+        return jsonify({"error": "Could not link option", "details": str(e)}), 400
