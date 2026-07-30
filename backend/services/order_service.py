@@ -1,0 +1,85 @@
+from repositories.order_repository import OrderRepository
+from repositories.user_repository import UserRepository
+from services.price_calculator import PriceCalculator
+from services.exceptions import InvalidConfigurationError, OrderNotFoundError
+
+from app import socketio
+from tasks import (
+    generate_contract_pdf_task,
+    send_order_status_notification,
+    send_pdf_to_telegram_task,
+    send_pdf_via_email_task
+)
+
+from enums.order_status import OrderStatus
+
+
+class OrderService:
+    def __init__(self, order_repository: OrderRepository, user_repository: UserRepository):
+        self.order_repository = order_repository
+        self.user_repository = user_repository
+
+    def create_order(self, user_id, car_id, trim_id, selected_options):
+        price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
+        if price_data is None:
+            raise InvalidConfigurationError(f"Invalid car/trim/options combination: car_id={car_id}, trim_id={trim_id}")
+
+        return self.order_repository.create_with_options(
+            user_id=user_id,
+            trim_id=trim_id,
+            total_price=price_data['total_price'],
+            options_breakdown=price_data['options_breakdown']
+        )
+
+    def update_order_status(self, order_id, new_status):
+        order = self.order_repository.get_by_id(order_id)
+        if not order:
+            raise OrderNotFoundError(f"Order not found: {order_id}")
+
+        self.order_repository.update(order, status=new_status)
+
+        # Broadcast WebSocket message to all clients
+        socketio.emit('order_status_update', {
+            'order_id': order.id,
+            'new_status': new_status.value
+        })
+
+        try:
+            user_email = order.user.email if order.user else "Unknown Client"
+            if order.user and order.user.first_name:
+                client_name = f"{order.user.first_name} {order.user.last_name}".strip()
+            else:
+                client_name = user_email
+
+            car_name = f"{order.trim.car.brand} {order.trim.car.model_name}" if order.trim and order.trim.car else "Custom Configuration"
+
+            # 1. Send basic Telegram notification about status change
+            send_order_status_notification.delay(
+                order_id=order.id,
+                status=new_status.value,
+                client_name=client_name
+            )
+
+            # 2. If status is READY, trigger PDF generation workflow
+            if new_status == OrderStatus.READY:
+                from celery import chain, group
+                pdf_workflow = chain(
+                    generate_contract_pdf_task.s(
+                        order_id=order.id,
+                        client_name=client_name,
+                        car_name=car_name,
+                        total_price=float(order.total_price)
+                    ),
+                    group(
+                        send_pdf_to_telegram_task.s(order.id),
+                        send_pdf_via_email_task.s(order_id=order.id, client_email=user_email)
+                    )
+                )
+                pdf_workflow.apply_async()
+        except Exception as e:
+            print(f"Error dispatching Celery tasks for order {order.id}: {e}")
+
+        return order
+
+
+

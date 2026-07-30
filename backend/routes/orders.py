@@ -1,77 +1,47 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
-from app import socketio
-from database import db
-from models import OrderOption, User
 from repositories.order_repository import OrderRepository
 from repositories.user_repository import UserRepository
 from repositories.exceptions import RepositoryError
-from services.price_calculator import PriceCalculator
 from utils.decorators import admin_required
-from tasks import (
-    generate_contract_pdf_task,
-    send_order_status_notification,
-    send_pdf_to_telegram_task,
-    send_pdf_via_email_task
-)
+
+from flask_pydantic import validate
+from schemas.order_schemas import UpdateOrderStatusRequest, CreateOrderRequest
+from services.order_service import OrderService
+from services.exceptions import InvalidConfigurationError, OrderNotFoundError
 
 # New Blueprint for the Orders resource
 orders_bp = Blueprint('orders', __name__)
 order_repo = OrderRepository()
 user_repo = UserRepository()
+order_service = OrderService(order_repo, user_repo)
 
 # Public order endpoints
 @orders_bp.route('', methods=['POST'])
 @jwt_required()
-def create_order():
-    """Create a new car configuration order (supports guest checkout)"""
+@validate(body=CreateOrderRequest)
+def create_order(body: CreateOrderRequest):
+    """Create a new car configuration order for the authenticated user"""
     current_user_id = get_jwt_identity()
     user = user_repo.get_by_id(current_user_id)
-    data = request.get_json()
-
-    car_id = data.get('car_id')
-    trim_id = data.get('trim_id')
-    selected_options = data.get('selected_options', [])
-    customer_data = data.get('customer')
-
-    if not car_id or not trim_id or not customer_data:
-        return jsonify({"error": "Missing required order data"}), 400
-
-    # Secure server-side price recalculation (protection against frontend manipulation)
-    price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
-    if not price_data:
-        return jsonify({"error": "Invalid configuration"}), 400
 
     try:
-        # Create order record using repository
-        new_order = order_repo.create(
-            user_id=user.id,
-            trim_id=trim_id,
-            total_price=price_data['total_price']
+        new_order = order_service.create_order(
+            user.id,
+            body.car_id,
+            body.trim_id,
+            body.selected_options
         )
-
-        # Save configuration history (options breakdown)
-        for opt_data in price_data['options_breakdown']:
-            order_opt = OrderOption(
-                order_id=new_order.id,
-                option_id=opt_data['id'],
-                fixed_price=opt_data['price']
-            )
-            db.session.add(order_opt)
-
-        db.session.commit()
-
         return jsonify({
             "status": "success",
             "message": "Order created successfully",
             "order_id": new_order.id
         }), 201
-
-    except Exception as e:
-        db.session.rollback()
+    except InvalidConfigurationError as e:
+        return jsonify({"error": str(e)}), 400
+    except RepositoryError as e:
         return jsonify({"error": "Could not create order", "details": str(e)}), 400
-
 
 @orders_bp.route('', methods=['GET'])
 @jwt_required()
@@ -128,67 +98,15 @@ def get_all_orders():
 
     return jsonify(result), 200
 
-
 @orders_bp.route('/<int:order_id>/status', methods=['PATCH'])
 @admin_required()
-def update_order_status(order_id):
+@validate(body=UpdateOrderStatusRequest)
+def update_order_status(order_id, body: UpdateOrderStatusRequest):
     """Update order status, broadcast via WebSockets, and trigger Celery tasks"""
-    data = request.get_json()
-    new_status = data.get('status')
-
-    if not new_status:
-        return jsonify({"error": "Status is required"}), 400
-
-    order = order_repo.get_by_id(order_id)
-    if not order:
-        return jsonify({"error": "Order not found"}), 404
-
     try:
-        # Update status using repository
-        order_repo.update(order, status=new_status)
+        order_service.update_order_status(order_id, body.status)
+        return jsonify({"message": f"Order {order_id} updated successfully to {body.status.value}"}), 200
+    except OrderNotFoundError as e:
+        return jsonify({"error": str(e)}), 404
     except RepositoryError as e:
         return jsonify({"error": "Could not update order status", "details": str(e)}), 400
-
-    # Broadcast WebSocket message to all clients
-    socketio.emit('order_status_update', {
-        'order_id': order.id,
-        'new_status': new_status
-    })
-
-    try:
-        user_email = order.user.email if order.user else "Unknown Client"
-        if order.user and order.user.first_name:
-            client_name = f"{order.user.first_name} {order.user.last_name}".strip()
-        else:
-            client_name = user_email
-
-        car_name = f"{order.trim.car.brand} {order.trim.car.model_name}" if order.trim and order.trim.car else "Custom Configuration"
-
-        # 1. Send basic Telegram notification about status change
-        send_order_status_notification.delay(
-            order_id=order.id,
-            status=new_status,
-            client_name=client_name
-        )
-
-        # 2. If status is READY, trigger PDF generation workflow
-        if new_status == 'READY':
-            from celery import chain, group
-            pdf_workflow = chain(
-                generate_contract_pdf_task.s(
-                    order_id=order.id,
-                    client_name=client_name,
-                    car_name=car_name,
-                    total_price=float(order.total_price)
-                ),
-                group(
-                    send_pdf_to_telegram_task.s(order.id),
-                    send_pdf_via_email_task.s(order_id=order.id, client_email=user_email)
-                )
-            )
-            pdf_workflow.apply_async()
-
-    except Exception as e:
-        print(f"Error dispatching Celery tasks for order {order.id}: {e}")
-
-    return jsonify({"message": f"Order {order_id} updated successfully to {new_status}"}), 200
