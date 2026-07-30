@@ -1,6 +1,6 @@
 from repositories.car_repository import CarRepository
 from repositories.trim_repository import TrimRepository
-from services.exceptions import CarNotFoundError, OptionAlreadyLinkedError
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError
 
 class CarService:
     def __init__(self, car_repository: CarRepository, trim_repository: TrimRepository):

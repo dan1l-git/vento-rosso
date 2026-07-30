@@ -6,8 +6,8 @@ from repositories.user_repository import UserRepository
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
-from services.user_service import UserService
-from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
+from services.domain.user_service import UserService
+from services.domain.user_exceptions import EmailAlreadyExistsError, InvalidCredentialsError
 
 from flask_pydantic import validate
 from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest

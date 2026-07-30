@@ -5,8 +5,8 @@ from repositories.trim_repository import TrimRepository
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
-from services.car_service import CarService
-from services.exceptions import CarNotFoundError, OptionAlreadyLinkedError
+from services.domain.car_service import CarService
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError
 
 from flask_pydantic import validate
 from schemas.car_schemas import CreateCarRequest, CreateTrimRequest, LinkOptionToTrimRequest

@@ -1,7 +1,7 @@
 from repositories.order_repository import OrderRepository
 from repositories.user_repository import UserRepository
 from services.price_calculator import PriceCalculator
-from services.exceptions import InvalidConfigurationError, OrderNotFoundError
+from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
 
 from app import socketio
 from tasks import (

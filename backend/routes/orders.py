@@ -8,8 +8,8 @@ from utils.decorators import admin_required
 
 from flask_pydantic import validate
 from schemas.order_schemas import UpdateOrderStatusRequest, CreateOrderRequest
-from services.order_service import OrderService
-from services.exceptions import InvalidConfigurationError, OrderNotFoundError
+from services.domain.order_service import OrderService
+from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
 
 # New Blueprint for the Orders resource
 orders_bp = Blueprint('orders', __name__)

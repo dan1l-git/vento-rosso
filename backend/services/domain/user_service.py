@@ -1,6 +1,6 @@
 from repositories.user_repository import UserRepository
 from werkzeug.security import generate_password_hash, check_password_hash
-from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
+from services.domain.user_exceptions import EmailAlreadyExistsError, InvalidCredentialsError
 from enums.role import Role
 
 class UserService:
