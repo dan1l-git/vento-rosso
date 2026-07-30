@@ -8,7 +8,9 @@ from utils.decorators import admin_required
 
 from services.user_service import UserService
 from services.exceptions import EmailAlreadyExistsError, InvalidCredentialsError
-from enums.role import Role
+
+from flask_pydantic import validate
+from schemas.user_schemas import CreateUserRequest
 
 # New Blueprint for the Users resource
 users_bp = Blueprint('users', __name__)
@@ -74,25 +76,16 @@ def login():
 
 @users_bp.route('/', methods=['POST'])
 @admin_required()
-def create_user_direct():
+@validate(body=CreateUserRequest)
+def create_user_direct(body: CreateUserRequest):
     """Admin endpoint to create users with specific roles"""
-    data = request.get_json()
-
-    if not data or not data.get('email') or not data.get('password') or not data.get('role'):
-        return jsonify({"error": "Missing required fields: email, password, role"}), 400
-
-    try:
-        role = Role(data['role'])
-    except ValueError:
-        return jsonify({"error": f"Invalid role: {data['role']}"}), 400
-
     try:
         new_user = user_service.create_with_role(
-            data['email'],
-            data['password'],
-            data.get('first_name'),
-            data.get('last_name'),
-            role
+            body.email,
+            body.password,
+            body.first_name,
+            body.last_name,
+            body.role
         )
         return jsonify({
             "message": f"User {new_user.email} created successfully with role {new_user.role}",
