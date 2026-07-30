@@ -1,25 +1,21 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 from services.price_calculator import PriceCalculator
 from services.rule_engine import RuleEngine
 
+from flask_pydantic import validate
+from schemas.configurator_schemas import ValidateConfigurationRequest
+
 configurator_bp = Blueprint('configurator', __name__)
 
 @configurator_bp.route('/validate', methods=['POST'])
-def validate_and_calculate():
-    data = request.get_json()
-    car_id = data.get('car_id')
-    trim_id = data.get('trim_id')
-    selected_options = data.get('selected_options', [])
-
-    if not car_id or not trim_id:
-        return jsonify({"error": "Missing required fields: car_id, trim_id"}), 400
-
-    is_valid, errors = RuleEngine.validate_configuration(selected_options)
+@validate(body=ValidateConfigurationRequest)
+def validate_and_calculate(body: ValidateConfigurationRequest):
+    is_valid, errors = RuleEngine.validate_configuration(body.selected_options)
     if not is_valid:
         return jsonify({"status": "invalid", "errors": errors}), 400
 
-    price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
+    price_data = PriceCalculator.calculate_price(body.car_id, body.trim_id, body.selected_options)
     if not price_data:
         return jsonify({"error": "Invalid car_id or trim_id combination"}), 404
 
