@@ -3,8 +3,8 @@ from sqlalchemy.orm import joinedload
 from .base_repository import BaseRepository
 
 class CarRepository(BaseRepository):
-    def __init__(self):
-        super().__init__(Car)
+    def __init__(self, session):
+        super().__init__(Car, session)
 
     def get_active_cars(self):
         return self.model.query.filter_by(is_active=True).all()

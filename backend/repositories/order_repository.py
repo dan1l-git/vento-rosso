@@ -1,4 +1,3 @@
-from database import db
 from models import Order, OrderOption, Trim
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
@@ -6,8 +5,8 @@ from .exceptions import RepositoryError
 from .base_repository import BaseRepository
 
 class OrderRepository(BaseRepository):
-    def __init__(self):
-        super().__init__(Order)
+    def __init__(self, session):
+        super().__init__(Order, session)
 
     def get_all_orders_with_relations(self):
         return self.model.query.options(
@@ -28,8 +27,8 @@ class OrderRepository(BaseRepository):
                 trim_id=trim_id,
                 total_price=total_price
             )
-            db.session.add(order)
-            db.session.flush()  # присвоює order.id, транзакція ще не завершена
+            self.session.add(order)
+            self.session.flush()  # присвоює order.id, транзакція ще не завершена
 
             for opt_data in options_breakdown:
                 order_option = OrderOption(
@@ -37,10 +36,10 @@ class OrderRepository(BaseRepository):
                     option_id=opt_data['id'],
                     fixed_price=opt_data['price']
                 )
-                db.session.add(order_option)
+                self.session.add(order_option)
 
-            db.session.commit()
+            self.session.commit()
             return order
         except SQLAlchemyError as e:
-            db.session.rollback()
+            self.session.rollback()
             raise RepositoryError(f"Failed to create order with options: {str(e)}")

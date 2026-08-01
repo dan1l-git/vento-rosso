@@ -2,8 +2,8 @@ from models import Trim, TrimOption
 from .base_repository import BaseRepository
 
 class TrimRepository(BaseRepository):
-    def __init__(self):
-        super().__init__(Trim)
+    def __init__(self, session):
+        super().__init__(Trim, session)
 
     def check_option_linked(self, trim_id, option_id):
         """Check if the option is already linked to the trim."""
