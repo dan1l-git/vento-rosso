@@ -1,8 +1,7 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
 from werkzeug.security import generate_password_hash
 
-from repositories.user_repository import UserRepository
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
@@ -10,7 +9,7 @@ from services.domain.user_service import UserService
 from services.domain.user_exceptions import EmailAlreadyExistsError, InvalidCredentialsError
 
 from flask_pydantic import validate
-from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest
+from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest, CheckEmailRequest
 
 from dependency_injector.wiring import inject, Provide
 from containers import Container
@@ -20,15 +19,10 @@ users_bp = Blueprint('users', __name__)
 
 # Public endpoints
 @users_bp.route('/check-email', methods=['POST'])
+@validate(body=CheckEmailRequest)
 @inject
-def check_email(user_repo: UserRepository = Provide[Container.user_repository]):
-    data = request.get_json()
-
-    if not data or not data.get('email'):
-        return jsonify({"error": "Missing email"}), 400
-
-    user = user_repo.get_by_email(data['email'])
-    return jsonify({"exists": user is not None}), 200
+def check_email(body: CheckEmailRequest, user_service: UserService = Provide[Container.user_service]):
+    return jsonify({"exists": user_service.check_email_exists(body.email)}), 200
 
 @users_bp.route('/register', methods=['POST'])
 @validate(body=RegisterRequest)

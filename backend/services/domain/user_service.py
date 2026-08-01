@@ -7,6 +7,9 @@ class UserService:
     def __init__(self, user_repository: UserRepository):
         self.user_repository = user_repository
 
+    def check_email_exists(self, email):
+        return self.user_repository.get_by_email(email) is not None
+
     def register(self, email, password, first_name, last_name, phone):
         if self.user_repository.get_by_email(email):
             raise EmailAlreadyExistsError(f"User with email {email} already exists")

@@ -18,3 +18,6 @@ class CreateUserRequest(BaseModel):
     role: Role
     first_name: str
     last_name: str
+
+class CheckEmailRequest(BaseModel):
+    email: str
