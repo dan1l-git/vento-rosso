@@ -12,14 +12,16 @@ from services.domain.user_exceptions import EmailAlreadyExistsError, InvalidCred
 from flask_pydantic import validate
 from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest
 
+from dependency_injector.wiring import inject, Provide
+from containers import Container
+
 # New Blueprint for the Users resource
 users_bp = Blueprint('users', __name__)
-user_repo = UserRepository()
-user_service = UserService(user_repo)
 
 # Public endpoints
 @users_bp.route('/check-email', methods=['POST'])
-def check_email():
+@inject
+def check_email(user_repo: UserRepository = Provide[Container.user_repository]):
     data = request.get_json()
 
     if not data or not data.get('email'):
@@ -30,7 +32,8 @@ def check_email():
 
 @users_bp.route('/register', methods=['POST'])
 @validate(body=RegisterRequest)
-def register(body: RegisterRequest):
+@inject
+def register(body: RegisterRequest, user_service: UserService = Provide[Container.user_service]):
     try:
         user_service.register(
             body.email,
@@ -47,7 +50,8 @@ def register(body: RegisterRequest):
 
 @users_bp.route('/login', methods=['POST'])
 @validate(body=LoginRequest)
-def login(body: LoginRequest):
+@inject
+def login(body: LoginRequest, user_service: UserService = Provide[Container.user_service]):
     try:
         user = user_service.authenticate(body.email, body.password)
     except InvalidCredentialsError as e:
@@ -69,7 +73,8 @@ def login(body: LoginRequest):
 @users_bp.route('/', methods=['POST'])
 @admin_required()
 @validate(body=CreateUserRequest)
-def create_user_direct(body: CreateUserRequest):
+@inject
+def create_user_direct(body: CreateUserRequest, user_service: UserService = Provide[Container.user_service]):
     """Admin endpoint to create users with specific roles"""
     try:
         new_user = user_service.create_with_role(

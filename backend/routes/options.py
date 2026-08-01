@@ -9,9 +9,11 @@ from utils.decorators import admin_required
 from flask_pydantic import validate
 from schemas.option_schemas import CreateCategoryRequest, CreateOptionRequest
 
+from dependency_injector.wiring import inject, Provide
+from containers import Container
+
 # New Blueprint for the Options and Categories resource
 options_bp = Blueprint('options', __name__)
-option_repo = OptionRepository()
 
 UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static', 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -20,7 +22,8 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 @options_bp.route('/categories', methods=['POST'])
 @admin_required()
 @validate(body=CreateCategoryRequest)
-def create_category(body: CreateCategoryRequest):
+@inject
+def create_category(body: CreateCategoryRequest, option_repo: OptionRepository = Provide[Container.option_repository]):
     """Create a new option category (e.g., Interior, Wheels, Paint)"""
     try:
         # Using BaseRepository create method since categories are managed via option_repo context
@@ -36,7 +39,8 @@ def create_category(body: CreateCategoryRequest):
 @options_bp.route('', methods=['POST'])
 @admin_required()
 @validate(form=CreateOptionRequest)
-def create_option(form: CreateOptionRequest):
+@inject
+def create_option(form: CreateOptionRequest, option_repo: OptionRepository = Provide[Container.option_repository]):
     """Create a new configurable option, handling optional visual assets (images)"""
     visual_asset_url = None
 

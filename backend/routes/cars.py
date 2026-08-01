@@ -11,15 +11,16 @@ from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinked
 from flask_pydantic import validate
 from schemas.car_schemas import CreateCarRequest, CreateTrimRequest, LinkOptionToTrimRequest
 
+from dependency_injector.wiring import inject, Provide
+from containers import Container
+
 # New Blueprint for the Cars resource
 cars_bp = Blueprint('cars', __name__)
-car_repo = CarRepository()
-trim_repo = TrimRepository()
-car_service = CarService(car_repo, trim_repo)
 
 # Public endpoints
 @cars_bp.route('', methods=['GET'])
-def get_active_cars():
+@inject
+def get_active_cars(car_repo: CarRepository = Provide[Container.car_repository]):
     """Get all active cars for the client catalog"""
     cars = car_repo.get_active_cars()
     result = []
@@ -34,7 +35,8 @@ def get_active_cars():
 
 
 @cars_bp.route('/<int:car_id>', methods=['GET'])
-def get_car_details(car_id):
+@inject
+def get_car_details(car_id, car_repo: CarRepository = Provide[Container.car_repository]):
     """Get detailed car configuration data including trims and options"""
     car = car_repo.get_car_with_trims(car_id, active_only=True)
     if not car:
@@ -75,7 +77,8 @@ def get_car_details(car_id):
 # Protected endpoints
 @cars_bp.route('/admin/all', methods=['GET'])
 @admin_required()
-def get_all_cars_admin():
+@inject
+def get_all_cars_admin(car_repo: CarRepository = Provide[Container.car_repository]):
     """Admin sees all cars, including inactive ones"""
     cars = car_repo.get_all()
     result = []
@@ -93,7 +96,8 @@ def get_all_cars_admin():
 @cars_bp.route('', methods=['POST'])
 @admin_required()
 @validate(body=CreateCarRequest)
-def create_car(body: CreateCarRequest):
+@inject
+def create_car(body: CreateCarRequest, car_service: CarService = Provide[Container.car_service]):
     """Create a new car model"""
     try:
         new_car = car_service.create_car(
@@ -110,7 +114,8 @@ def create_car(body: CreateCarRequest):
 @cars_bp.route('/<int:car_id>/trims', methods=['POST'])
 @admin_required()
 @validate(body=CreateTrimRequest)
-def add_trim_to_car(car_id, body: CreateTrimRequest):
+@inject
+def add_trim_to_car(car_id, body: CreateTrimRequest, car_service: CarService = Provide[Container.car_service]):
     """Add a new trim level to a specific car"""
     try:
         new_trim = car_service.add_trim_to_car(
@@ -130,7 +135,8 @@ def add_trim_to_car(car_id, body: CreateTrimRequest):
 @cars_bp.route('/trims/<int:trim_id>/options', methods=['POST'])
 @admin_required()
 @validate(body=LinkOptionToTrimRequest)
-def link_option_to_trim(trim_id, body: LinkOptionToTrimRequest):
+@inject
+def link_option_to_trim(trim_id, body: LinkOptionToTrimRequest, car_service: CarService = Provide[Container.car_service]):
     try:
         car_service.link_option_to_trim(
             trim_id,

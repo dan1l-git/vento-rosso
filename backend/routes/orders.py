@@ -11,17 +11,22 @@ from schemas.order_schemas import UpdateOrderStatusRequest, CreateOrderRequest
 from services.domain.order_service import OrderService
 from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
 
+from dependency_injector.wiring import inject, Provide
+from containers import Container
+
 # New Blueprint for the Orders resource
 orders_bp = Blueprint('orders', __name__)
-order_repo = OrderRepository()
-user_repo = UserRepository()
-order_service = OrderService(order_repo, user_repo)
 
 # Public order endpoints
 @orders_bp.route('', methods=['POST'])
 @jwt_required()
 @validate(body=CreateOrderRequest)
-def create_order(body: CreateOrderRequest):
+@inject
+def create_order(
+        body: CreateOrderRequest,
+        user_repo: UserRepository = Provide[Container.user_repository],
+        order_service: OrderService = Provide[Container.order_service]
+):
     """Create a new car configuration order for the authenticated user"""
     current_user_id = get_jwt_identity()
     user = user_repo.get_by_id(current_user_id)
@@ -45,7 +50,8 @@ def create_order(body: CreateOrderRequest):
 
 @orders_bp.route('', methods=['GET'])
 @jwt_required()
-def get_user_orders():
+@inject
+def get_user_orders(order_repo: OrderRepository = Provide[Container.order_repository]):
     """Get orders history for the currently logged-in client"""
     current_user_id = get_jwt_identity()
     orders = order_repo.get_user_orders(current_user_id)
@@ -69,7 +75,8 @@ def get_user_orders():
 # Protected endpoints
 @orders_bp.route('/admin/all', methods=['GET'])
 @admin_required()
-def get_all_orders():
+@inject
+def get_all_orders(order_repo: OrderRepository = Provide[Container.order_repository]):
     """Fetch all system orders for admin panel (newest to oldest)"""
     orders = order_repo.get_all_orders_with_relations()
 
@@ -101,7 +108,12 @@ def get_all_orders():
 @orders_bp.route('/<int:order_id>/status', methods=['PATCH'])
 @admin_required()
 @validate(body=UpdateOrderStatusRequest)
-def update_order_status(order_id, body: UpdateOrderStatusRequest):
+@inject
+def update_order_status(
+        order_id,
+        body: UpdateOrderStatusRequest,
+        order_service: OrderService = Provide[Container.order_service]
+):
     """Update order status, broadcast via WebSockets, and trigger Celery tasks"""
     try:
         order_service.update_order_status(order_id, body.status)
