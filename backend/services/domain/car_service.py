@@ -30,3 +30,44 @@ class CarService:
             raise OptionAlreadyLinkedError(f"Option #{option_id} already linked to trim with id: {trim_id}")
 
         return self.trim_repository.link_option(trim_id, option_id, is_default, override_price)
+
+    def get_active_cars(self):
+        cars = self.car_repository.get_active_cars()
+        return [
+            {"id": c.id, "brand": c.brand, "model_name": c.model_name, "base_price": float(c.base_price)}
+            for c in cars
+        ]
+
+    def get_car_details(self, car_id):
+        car = self.car_repository.get_car_with_trims(car_id, active_only=True)
+        if not car:
+            raise CarNotFoundError(f"Car not found or inactive: {car_id}")
+
+        trims_data = []
+        for trim in car.trims:
+            options_data = []
+            for link in trim.options:
+                opt = link.option
+                final_price = link.override_price if link.override_price is not None else opt.base_price
+                options_data.append({
+                    "id": opt.id, "category_id": opt.category_id, "name": opt.name,
+                    "price": float(final_price), "is_default": link.is_default,
+                    "hex_code": opt.hex_code, "visual_asset_url": opt.visual_asset_url
+                })
+            trims_data.append({
+                "id": trim.id, "name": trim.name,
+                "additional_cost": float(trim.additional_cost), "options": options_data
+            })
+
+        return {
+            "id": car.id, "brand": car.brand, "model_name": car.model_name,
+            "base_price": float(car.base_price), "trims": trims_data
+        }
+
+    def get_all_cars_admin(self):
+        cars = self.car_repository.get_all()
+        return [
+            {"id": c.id, "brand": c.brand, "model_name": c.model_name,
+             "base_price": float(c.base_price), "is_active": c.is_active}
+            for c in cars
+        ]

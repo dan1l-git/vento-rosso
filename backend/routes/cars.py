@@ -1,7 +1,5 @@
 from flask import Blueprint, jsonify, request
 
-from repositories.car_repository import CarRepository
-from repositories.trim_repository import TrimRepository
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
@@ -20,77 +18,24 @@ cars_bp = Blueprint('cars', __name__)
 # Public endpoints
 @cars_bp.route('', methods=['GET'])
 @inject
-def get_active_cars(car_repo: CarRepository = Provide[Container.car_repository]):
-    """Get all active cars for the client catalog"""
-    cars = car_repo.get_active_cars()
-    result = []
-    for car in cars:
-        result.append({
-            "id": car.id,
-            "brand": car.brand,
-            "model_name": car.model_name,
-            "base_price": float(car.base_price)
-        })
-    return jsonify(result), 200
+def get_active_cars(car_service: CarService = Provide[Container.car_service]):
+    return jsonify(car_service.get_active_cars()), 200
 
 
 @cars_bp.route('/<int:car_id>', methods=['GET'])
 @inject
-def get_car_details(car_id, car_repo: CarRepository = Provide[Container.car_repository]):
-    """Get detailed car configuration data including trims and options"""
-    car = car_repo.get_car_with_trims(car_id, active_only=True)
-    if not car:
+def get_car_details(car_id, car_service: CarService = Provide[Container.car_service]):
+    try:
+        return jsonify(car_service.get_car_details(car_id)), 200
+    except CarNotFoundError:
         return jsonify({"error": "Car not found or inactive"}), 404
-
-    trims_data = []
-    for trim in car.trims:
-        options_data = []
-        for link in trim.options:
-            opt = link.option
-            final_price = link.override_price if link.override_price is not None else opt.base_price
-
-            options_data.append({
-                "id": opt.id,
-                "category_id": opt.category_id,
-                "name": opt.name,
-                "price": float(final_price),
-                "is_default": link.is_default,
-                "hex_code": opt.hex_code,
-                "visual_asset_url": opt.visual_asset_url
-            })
-
-        trims_data.append({
-            "id": trim.id,
-            "name": trim.name,
-            "additional_cost": float(trim.additional_cost),
-            "options": options_data
-        })
-
-    return jsonify({
-        "id": car.id,
-        "brand": car.brand,
-        "model_name": car.model_name,
-        "base_price": float(car.base_price),
-        "trims": trims_data
-    }), 200
 
 # Protected endpoints
 @cars_bp.route('/admin/all', methods=['GET'])
 @admin_required()
 @inject
-def get_all_cars_admin(car_repo: CarRepository = Provide[Container.car_repository]):
-    """Admin sees all cars, including inactive ones"""
-    cars = car_repo.get_all()
-    result = []
-    for car in cars:
-        result.append({
-            "id": car.id,
-            "brand": car.brand,
-            "model_name": car.model_name,
-            "base_price": float(car.base_price),
-            "is_active": car.is_active
-        })
-    return jsonify(result), 200
+def get_all_cars_admin(car_service: CarService = Provide[Container.car_service]):
+    return jsonify(car_service.get_all_cars_admin()), 200
 
 
 @cars_bp.route('', methods=['POST'])
