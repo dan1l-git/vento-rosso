@@ -10,6 +10,7 @@ from repositories.order_repository import OrderRepository
 from services.domain.car_service import CarService
 from services.domain.user_service import UserService
 from services.domain.order_service import OrderService
+from services.domain.option_service import OptionService
 
 class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
@@ -40,10 +41,12 @@ class Container(containers.DeclarativeContainer):
         car_repository=car_repository,
         trim_repository=trim_repository,
     )
+
     user_service = providers.Factory(
         UserService,
         user_repository=user_repository,
     )
+
     order_service = providers.Factory(
         OrderService,
         order_repository=order_repository,
@@ -53,4 +56,9 @@ class Container(containers.DeclarativeContainer):
         pdf_task=pdf_task,
         telegram_task=telegram_task,
         email_task=email_task,
+    )
+
+    option_service = providers.Factory(
+        OptionService,
+        option_repository=option_repository,
     )
