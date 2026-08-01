@@ -1,0 +1,56 @@
+from dependency_injector import containers, providers
+
+from database import db
+from repositories.car_repository import CarRepository
+from repositories.trim_repository import TrimRepository
+from repositories.option_repository import OptionRepository
+from repositories.user_repository import UserRepository
+from repositories.order_repository import OrderRepository
+
+from services.domain.car_service import CarService
+from services.domain.user_service import UserService
+from services.domain.order_service import OrderService
+
+class Container(containers.DeclarativeContainer):
+    wiring_config = containers.WiringConfiguration(
+        modules=[
+            "routes.cars",
+            "routes.users",
+            "routes.options",
+            "routes.orders",
+        ]
+    )
+
+    socketio = providers.Dependency()
+    notify_task = providers.Dependency()
+    pdf_task = providers.Dependency()
+    telegram_task = providers.Dependency()
+    email_task = providers.Dependency()
+
+    db_session = providers.Object(db.session)
+
+    car_repository = providers.Singleton(CarRepository, session=db_session)
+    trim_repository = providers.Singleton(TrimRepository, session=db_session)
+    option_repository = providers.Singleton(OptionRepository, session=db_session)
+    user_repository = providers.Singleton(UserRepository, session=db_session)
+    order_repository = providers.Singleton(OrderRepository, session=db_session)
+
+    car_service = providers.Factory(
+        CarService,
+        car_repository=car_repository,
+        trim_repository=trim_repository,
+    )
+    user_service = providers.Factory(
+        UserService,
+        user_repository=user_repository,
+    )
+    order_service = providers.Factory(
+        OrderService,
+        order_repository=order_repository,
+        user_repository=user_repository,
+        socketio=socketio,
+        notify_task=notify_task,
+        pdf_task=pdf_task,
+        telegram_task=telegram_task,
+        email_task=email_task,
+    )

@@ -66,6 +66,16 @@ celery_app = make_celery(app)
 # Import tasks after creating celery_app to avoid circular imports
 import tasks
 
+from containers import Container
+container = Container(
+    socketio=socketio,
+    notify_task=tasks.send_order_status_notification,
+    pdf_task=tasks.generate_contract_pdf_task,
+    telegram_task=tasks.send_pdf_to_telegram_task,
+    email_task=tasks.send_pdf_via_email_task,
+)
+app.container = container
+
 @socketio.on('connect')
 def handle_connect():
     print("✅ Frontend successfully connected to WebSocket!")
