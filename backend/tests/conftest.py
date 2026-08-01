@@ -1,3 +1,7 @@
+import os
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
 import pytest
 
 from app import app as flask_app
