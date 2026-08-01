@@ -1,7 +1,7 @@
 from repositories.order_repository import OrderRepository
 from repositories.user_repository import UserRepository
 from services.price_calculator import PriceCalculator
-from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
+from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError, UserNotFoundError
 
 from enums.order_status import OrderStatus
 
@@ -26,15 +26,17 @@ class OrderService:
         self.email_task = email_task
 
     def create_order(self, user_id, car_id, trim_id, selected_options):
+        user = self.user_repository.get_by_id(user_id)
+        if not user:
+            raise UserNotFoundError(f"User not found: {user_id}")
+
         price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
         if price_data is None:
             raise InvalidConfigurationError(f"Invalid car/trim/options combination: car_id={car_id}, trim_id={trim_id}")
 
         return self.order_repository.create_with_options(
-            user_id=user_id,
-            trim_id=trim_id,
-            total_price=price_data['total_price'],
-            options_breakdown=price_data['options_breakdown']
+            user_id=user.id, trim_id=trim_id,
+            total_price=price_data['total_price'], options_breakdown=price_data['options_breakdown']
         )
 
     def update_order_status(self, order_id, new_status):
@@ -87,5 +89,36 @@ class OrderService:
 
         return order
 
+    def get_user_orders(self, user_id):
+        orders = self.order_repository.get_user_orders(user_id)
+        result = []
+        for order in orders:
+            car_name = "Unknown Car"
+            if order.trim and order.trim.car:
+                car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
+            result.append({
+                "id": order.id, "car_name": car_name, "total_price": float(order.total_price),
+                "status": order.status.name if hasattr(order.status, 'name') else order.status,
+                "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
+            })
+        return result
 
-
+    def get_all_orders(self):
+        orders = self.order_repository.get_all_orders_with_relations()
+        result = []
+        for order in orders:
+            user_email = order.user.email if order.user else "Unknown Client"
+            car_name = "Custom Configuration"
+            if order.trim and order.trim.car:
+                car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
+            selected_options_list = [
+                f"{item.option.name} (${item.fixed_price})"
+                for item in order.configured_options if item.option
+            ]
+            result.append({
+                "id": order.id, "user_email": user_email, "car_name": car_name,
+                "options": selected_options_list, "total_price": float(order.total_price),
+                "status": order.status.name if hasattr(order.status, 'name') else order.status,
+                "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
+            })
+        return result

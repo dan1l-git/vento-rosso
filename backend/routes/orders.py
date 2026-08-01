@@ -9,7 +9,7 @@ from utils.decorators import admin_required
 from flask_pydantic import validate
 from schemas.order_schemas import UpdateOrderStatusRequest, CreateOrderRequest
 from services.domain.order_service import OrderService
-from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
+from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError, UserNotFoundError
 
 from dependency_injector.wiring import inject, Provide
 from containers import Container
@@ -22,27 +22,13 @@ orders_bp = Blueprint('orders', __name__)
 @jwt_required()
 @validate(body=CreateOrderRequest)
 @inject
-def create_order(
-        body: CreateOrderRequest,
-        user_repo: UserRepository = Provide[Container.user_repository],
-        order_service: OrderService = Provide[Container.order_service]
-):
-    """Create a new car configuration order for the authenticated user"""
+def create_order(body: CreateOrderRequest, order_service: OrderService = Provide[Container.order_service]):
     current_user_id = get_jwt_identity()
-    user = user_repo.get_by_id(current_user_id)
-
     try:
-        new_order = order_service.create_order(
-            user.id,
-            body.car_id,
-            body.trim_id,
-            body.selected_options
-        )
-        return jsonify({
-            "status": "success",
-            "message": "Order created successfully",
-            "order_id": new_order.id
-        }), 201
+        new_order = order_service.create_order(current_user_id, body.car_id, body.trim_id, body.selected_options)
+        return jsonify({"status": "success", "message": "Order created successfully", "order_id": new_order.id}), 201
+    except UserNotFoundError as e:
+        return jsonify({"error": str(e)}), 404
     except InvalidConfigurationError as e:
         return jsonify({"error": str(e)}), 400
     except RepositoryError as e:
@@ -51,59 +37,16 @@ def create_order(
 @orders_bp.route('', methods=['GET'])
 @jwt_required()
 @inject
-def get_user_orders(order_repo: OrderRepository = Provide[Container.order_repository]):
-    """Get orders history for the currently logged-in client"""
+def get_user_orders(order_service: OrderService = Provide[Container.order_service]):
     current_user_id = get_jwt_identity()
-    orders = order_repo.get_user_orders(current_user_id)
-
-    result = []
-    for order in orders:
-        car_name = "Unknown Car"
-        if order.trim and order.trim.car:
-            car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
-
-        result.append({
-            "id": order.id,
-            "car_name": car_name,
-            "total_price": float(order.total_price),
-            "status": order.status.name if hasattr(order.status, 'name') else order.status,
-            "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
-        })
-
-    return jsonify(result), 200
+    return jsonify(order_service.get_user_orders(current_user_id)), 200
 
 # Protected endpoints
 @orders_bp.route('/admin/all', methods=['GET'])
 @admin_required()
 @inject
-def get_all_orders(order_repo: OrderRepository = Provide[Container.order_repository]):
-    """Fetch all system orders for admin panel (newest to oldest)"""
-    orders = order_repo.get_all_orders_with_relations()
-
-    result = []
-    for order in orders:
-        user_email = order.user.email if order.user else "Unknown Client"
-
-        car_name = "Custom Configuration"
-        if order.trim and order.trim.car:
-            car_name = f"{order.trim.car.brand} {order.trim.car.model_name} ({order.trim.name})"
-
-        selected_options_list = []
-        for item in order.configured_options:
-            if item.option:
-                selected_options_list.append(f"{item.option.name} (${item.fixed_price})")
-
-        result.append({
-            "id": order.id,
-            "user_email": user_email,
-            "car_name": car_name,
-            "options": selected_options_list,
-            "total_price": float(order.total_price),
-            "status": order.status.name if hasattr(order.status, 'name') else order.status,
-            "created_at": order.created_at.strftime('%Y-%m-%d %H:%M')
-        })
-
-    return jsonify(result), 200
+def get_all_orders(order_service: OrderService = Provide[Container.order_service]):
+    return jsonify(order_service.get_all_orders()), 200
 
 @orders_bp.route('/<int:order_id>/status', methods=['PATCH'])
 @admin_required()
