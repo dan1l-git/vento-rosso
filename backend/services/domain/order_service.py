@@ -3,21 +3,27 @@ from repositories.user_repository import UserRepository
 from services.price_calculator import PriceCalculator
 from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError
 
-from app import socketio
-from tasks import (
-    generate_contract_pdf_task,
-    send_order_status_notification,
-    send_pdf_to_telegram_task,
-    send_pdf_via_email_task
-)
-
 from enums.order_status import OrderStatus
 
 
 class OrderService:
-    def __init__(self, order_repository: OrderRepository, user_repository: UserRepository):
+    def __init__(
+            self,
+            order_repository: OrderRepository,
+            user_repository: UserRepository,
+            socketio,
+            notify_task,
+            pdf_task,
+            telegram_task,
+            email_task
+    ):
         self.order_repository = order_repository
         self.user_repository = user_repository
+        self.socketio = socketio
+        self.notify_task = notify_task
+        self.pdf_task = pdf_task
+        self.telegram_task = telegram_task
+        self.email_task = email_task
 
     def create_order(self, user_id, car_id, trim_id, selected_options):
         price_data = PriceCalculator.calculate_price(car_id, trim_id, selected_options)
@@ -39,7 +45,7 @@ class OrderService:
         self.order_repository.update(order, status=new_status)
 
         # Broadcast WebSocket message to all clients
-        socketio.emit('order_status_update', {
+        self.socketio.emit('order_status_update', {
             'order_id': order.id,
             'new_status': new_status.value
         })
@@ -54,7 +60,7 @@ class OrderService:
             car_name = f"{order.trim.car.brand} {order.trim.car.model_name}" if order.trim and order.trim.car else "Custom Configuration"
 
             # 1. Send basic Telegram notification about status change
-            send_order_status_notification.delay(
+            self.notify_task.delay(
                 order_id=order.id,
                 status=new_status.value,
                 client_name=client_name
@@ -64,15 +70,15 @@ class OrderService:
             if new_status == OrderStatus.READY:
                 from celery import chain, group
                 pdf_workflow = chain(
-                    generate_contract_pdf_task.s(
+                    self.pdf_task.s(
                         order_id=order.id,
                         client_name=client_name,
                         car_name=car_name,
                         total_price=float(order.total_price)
                     ),
                     group(
-                        send_pdf_to_telegram_task.s(order.id),
-                        send_pdf_via_email_task.s(order_id=order.id, client_email=user_email)
+                        self.telegram_task.s(order.id),
+                        self.email_task.s(order_id=order.id, client_email=user_email)
                     )
                 )
                 pdf_workflow.apply_async()
