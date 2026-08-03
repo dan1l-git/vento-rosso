@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { apiFetch } from '../utils/apiFetch';
 
 // Типізація даних про ціну з нашого бекенду
 interface PricingBreakdown {
@@ -10,15 +11,21 @@ interface PricingBreakdown {
   options_breakdown: { id: number; name: string; price: number }[];
 }
 
+// Конфігурація, передана з Configurator через navigate(..., { state })
+interface OrderPayload {
+  car_id: number;
+  trim_id: number;
+  selected_options: number[];
+  car_label: string;
+  trim_label: string;
+}
+
 export const Checkout = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // В реальному SPA ці дані ми б брали з глобального стану (Redux/Zustand) або LocalStorage
-  const [orderPayload] = useState({
-    car_id: 1,
-    trim_id: 1,
-    selected_options: [10, 20]
-  });
+  // Реальна конфігурація приходить з Configurator; без неї чекаут не має сенсу
+  const orderPayload = location.state as OrderPayload | null;
 
   const [pricing, setPricing] = useState<PricingBreakdown | null>(null);
   const [isLoadingPrice, setIsLoadingPrice] = useState(true);
@@ -33,14 +40,26 @@ export const Checkout = () => {
     phone: ''
   });
 
+  // Без конфігурації з Configurator тут нічого показувати — повертаємо користувача туди
+  useEffect(() => {
+    if (!orderPayload) {
+      navigate('/configurator', { replace: true });
+    }
+  }, [orderPayload, navigate]);
+
   // Завантаження розбивки ціни з бекенду при відкритті сторінки
   useEffect(() => {
+    if (!orderPayload) return;
+
     const fetchPricing = async () => {
       try {
-        const response = await fetch('/api/configurator/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderPayload)
+        const response = await apiFetch('/api/configurator/validate', {
+            method: 'POST',
+            body: {
+              car_id: orderPayload.car_id,
+              trim_id: orderPayload.trim_id,
+              selected_options: orderPayload.selected_options
+            }
         });
 
         const data = await response.json();
@@ -57,6 +76,10 @@ export const Checkout = () => {
     fetchPricing();
   }, [orderPayload]);
 
+  if (!orderPayload) {
+    return null;
+  }
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -66,19 +89,16 @@ export const Checkout = () => {
     setIsSubmitting(true);
 
     const fullOrderData = {
-      ...orderPayload,
+      car_id: orderPayload.car_id,
+      trim_id: orderPayload.trim_id,
+      selected_options: orderPayload.selected_options,
       customer: formData
     };
 
     try {
-      const token = localStorage.getItem('access_token');
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(fullOrderData)
+      const response = await apiFetch('/api/orders', {
+            method: 'POST',
+            body: fullOrderData
       });
 
       if (response.ok) {
@@ -158,12 +178,12 @@ export const Checkout = () => {
           <div className="space-y-6">
 
             <div className="flex justify-between items-center text-lg">
-              <span className="text-zinc-400">Vento R1 (Base)</span>
+              <span className="text-zinc-400">{orderPayload.car_label}</span>
               <span className="font-semibold">${pricing.base_price.toLocaleString()}</span>
             </div>
 
             <div className="flex justify-between items-center text-lg">
-              <span className="text-zinc-400">Sport Trim</span>
+              <span className="text-zinc-400">{orderPayload.trim_label}</span>
               <span className="font-semibold">+${pricing.trim_cost.toLocaleString()}</span>
             </div>
 
