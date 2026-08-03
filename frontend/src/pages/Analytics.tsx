@@ -1,5 +1,5 @@
-import { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { useState, useEffect} from 'react';
+import { apiFetch } from '../utils/apiFetch';
 
 interface SummaryData {
   financials: {
@@ -20,7 +20,6 @@ interface ForecastData {
 }
 
 export const Analytics = () => {
-  const { token } = useContext(AuthContext);
 
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [forecast, setForecast] = useState<ForecastData | null>(null);
@@ -30,15 +29,14 @@ export const Analytics = () => {
 
   useEffect(() => {
     const fetchAnalytics = async () => {
-      const headers = { 'Authorization': `Bearer ${token}` };
 
       try {
         // Паралельний запуск усіх запитів
         const [summaryRes, forecastRes, trendRes, heatmapRes] = await Promise.all([
-          fetch('/api/analytics/summary', { headers }),
-          fetch('/api/analytics/forecast', { headers }),
-          fetch('/api/analytics/charts/sales-trend', { headers }),
-          fetch('/api/analytics/charts/options-heatmap', { headers })
+            apiFetch('/api/analytics/summary'),
+            apiFetch('/api/analytics/forecast'),
+            apiFetch('/api/analytics/charts/sales-trend'),
+            apiFetch('/api/analytics/charts/options-heatmap')
         ]);
 
         // Обробка відповідей з урахуванням обгортки { status: "success", data: { ... } }
@@ -70,7 +68,7 @@ export const Analytics = () => {
     };
 
     fetchAnalytics();
-  }, [token]);
+  }, []);
 
   if (loading) return <div className="text-center py-20 text-gray-500 text-xl font-bold">Loading Business Intelligence...</div>;
 

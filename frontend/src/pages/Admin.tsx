@@ -1,5 +1,5 @@
-import { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { useState, useEffect} from 'react';
+import { apiFetch } from '../utils/apiFetch';
 
 interface OrderData {
   id: number;
@@ -14,20 +14,16 @@ interface OrderData {
 const STATUSES = ['PENDING', 'IN_PRODUCTION', 'READY', 'COMPLETED', 'CANCELLED'];
 
 export const Admin = () => {
-  const { token } = useContext(AuthContext);
   const [orders, setOrders] = useState<OrderData[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'date' | 'price'>('date');
   const [loading, setLoading] = useState(true);
 
-  // Отримання всіх замовлень
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const res = await fetch('/api/orders/admin/all', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const res = await apiFetch('/api/orders/admin/all');
         if (res.ok) {
           const data = await res.json();
           setOrders(data);
@@ -39,7 +35,7 @@ export const Admin = () => {
       }
     };
     fetchOrders();
-  }, [token]);
+  }, []);
 
   // Зміна статусу
   const handleStatusChange = async (orderId: number, newStatus: string) => {
@@ -47,13 +43,9 @@ export const Admin = () => {
     setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
 
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ status: newStatus })
+      const res = await apiFetch(`/api/orders/${orderId}/status`, {
+            method: 'PATCH',
+            body: { status: newStatus }
       });
 
       if (!res.ok) throw new Error("Failed to update status");
@@ -64,7 +56,6 @@ export const Admin = () => {
     }
   };
 
-  // Фільтрація та сортування
   const processedOrders = orders
     .filter(o => statusFilter === 'ALL' || o.status === statusFilter)
     .filter(o =>

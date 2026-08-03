@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { apiFetch } from '../utils/apiFetch';
 
-// Інтерфейс для замовлення
 interface Order {
   id: number;
   car_name: string;
@@ -18,14 +18,8 @@ export const Cabinet = () => {
 
   useEffect(() => {
     const fetchOrders = async () => {
-      const token = localStorage.getItem('access_token');
-
       try {
-        const response = await fetch('/api/orders', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const response = await apiFetch('/api/orders');
 
         if (response.ok) {
           const data = await response.json();
@@ -42,7 +36,6 @@ export const Cabinet = () => {
 
     fetchOrders();
 
-    // Підключаємося до WebSockets (Vite proxy перенаправить це на 5001 порт)
     const socket: Socket = io('http://127.0.0.1:5001', {
       auth: { token: localStorage.getItem('access_token') },
       autoConnect: true,
@@ -52,7 +45,6 @@ export const Cabinet = () => {
       console.log('✅ Connected to WebSocket server!');
     });
 
-    // Слухач події, яку відправить бекенд
     socket.on('order_status_update', (data: { order_id: number; new_status: Order['status'] }) => {
       console.log('🔔 Status update received:', data);
       setOrders((prevOrders) =>
@@ -67,10 +59,9 @@ export const Cabinet = () => {
     };
   }, []);
 
-  // Допоміжна функція для визначення ширини прогрес-бару
   const getProgressWidth = (status: string) => {
     const index = STATUS_STEPS.indexOf(status);
-    if (index === -1) return '0%'; // Для CANCELLED
+    if (index === -1) return '0%';
     if (index === 0) return '10%';
     return `${(index / (STATUS_STEPS.length - 1)) * 100}%`;
   };

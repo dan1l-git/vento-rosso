@@ -1,6 +1,7 @@
 import { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { apiFetch } from '../utils/apiFetch';
 
 type AuthStep = 'CHECK_EMAIL' | 'LOGIN' | 'REGISTER';
 
@@ -23,10 +24,9 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/users/check-email', {
+      const res = await apiFetch('/api/users/check-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: { email }
       });
       const data = await res.json();
 
@@ -48,10 +48,9 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/users/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+      const res = await apiFetch('/api/users/login', {
+            method: 'POST',
+            body: { email, password }
       });
       const data = await res.json();
 
@@ -74,14 +73,12 @@ export const Auth = () => {
     setError('');
 
     try {
-      const res = await fetch('/api/users/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, first_name: firstName, last_name: lastName, phone })
+      const res = await apiFetch('/api/users/register', {
+            method: 'POST',
+            body: { email, password, first_name: firstName, last_name: lastName, phone }
       });
 
       if (res.ok) {
-        // Одразу логінимо після успішної реєстрації
         await handleLogin(e);
       } else {
         const data = await res.json();
