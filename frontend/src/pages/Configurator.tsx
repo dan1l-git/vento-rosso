@@ -1,7 +1,35 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch } from '../utils/apiFetch';
 
 type Tab = 'model' | 'trim' | 'paint' | 'options';
+
+const CAR_ID = 1;
+
+interface CarOption {
+  id: number;
+  category_id: number;
+  name: string;
+  price: number;
+  is_default: boolean;
+  hex_code: string | null;
+  visual_asset_url: string | null;
+}
+
+interface CarTrim {
+  id: number;
+  name: string;
+  additional_cost: number;
+  options: CarOption[];
+}
+
+interface CarDetails {
+  id: number;
+  brand: string;
+  model_name: string;
+  base_price: number;
+  trims: CarTrim[];
+}
 
 // Інтерфейс для відповіді від PriceCalculator
 interface PricingData {
@@ -12,53 +40,101 @@ interface PricingData {
 }
 
 export const Configurator = () => {
-    const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState<Tab>('model');
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<Tab>('model');
+
+  const [car, setCar] = useState<CarDetails | null>(null);
+  const [isLoadingCar, setIsLoadingCar] = useState(true);
 
   // Стан працює з ID для інтеграції з бекендом
   const [selections, setSelections] = useState({
-    car_id: 1, // Vento R1
-    trim_id: 1, // Sport
-    paint_id: 10, // Rosso Corsa (ID опції кольору)
-    selected_options: [] as number[], // Масив вибраних додаткових опцій
+    car_id: CAR_ID,
+    trim_id: 0,
+    paint_id: null as number | null,
+    selected_options: [] as number[],
   });
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [pricing, setPricing] = useState<PricingData | null>(null);
   const [isValidating, setIsValidating] = useState(false);
 
-  // Імітація доступних опцій (В реальності це прийде з GET /cars/<id>)
-  const availableOptions = [
-    { id: 20, name: 'Carbon Fiber Spoiler', price: 1500, requires: [] },
-    { id: 21, name: 'Panoramic Roof', price: 2000, excludes: [20] }, // Несумісно зі спойлером
-    { id: 22, name: 'Track Telemetry', price: 800, requires: [20] }, // Вимагає спойлер
-  ];
+  // Комплектація визначає, які опції (колір + додаткові) взагалі доступні —
+  // тому дефолти перераховуються щоразу, коли обрана комплектація змінюється.
+  const applyTrimDefaults = (trim: CarTrim) => {
+    const defaultPaint = trim.options.find((o) => o.hex_code);
+    const defaultOptionIds = trim.options.filter((o) => !o.hex_code && o.is_default).map((o) => o.id);
+
+    setSelections({
+      car_id: CAR_ID,
+      trim_id: trim.id,
+      paint_id: defaultPaint ? defaultPaint.id : null,
+      selected_options: defaultOptionIds,
+    });
+  };
+
+  // Завантаження реальних даних авто (бренд, комплектації, опції) з бекенду
+  useEffect(() => {
+    const loadCar = async () => {
+      try {
+        const response = await apiFetch(`/api/cars/${CAR_ID}`);
+        if (response.ok) {
+          const data: CarDetails = await response.json();
+          setCar(data);
+
+          const firstTrim = data.trims[0];
+          if (firstTrim) {
+            applyTrimDefaults(firstTrim);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load car details', error);
+      } finally {
+        setIsLoadingCar(false);
+      }
+    };
+
+    loadCar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentTrim = car?.trims.find((t) => t.id === selections.trim_id) ?? null;
+  const paintOptions = currentTrim?.options.filter((o) => o.hex_code) ?? [];
+  const additionalOptions = currentTrim?.options.filter((o) => !o.hex_code) ?? [];
+  const selectedPaint = paintOptions.find((o) => o.id === selections.paint_id) ?? null;
 
   // Виклик API Rule Engine при кожній зміні конфігурації
   useEffect(() => {
+    if (!car) return;
+
     const validateConfiguration = async () => {
       setIsValidating(true);
       setValidationErrors([]);
 
       try {
+        const selectedOptionIds = [
+          ...(selections.paint_id !== null ? [selections.paint_id] : []),
+          ...selections.selected_options
+        ];
+
         // Відправка даних на бекенд ендпоінт валідації
-        const response = await fetch('/api/configurator/validate', {
+        const response = await apiFetch('/api/configurator/validate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: {
             car_id: selections.car_id,
             trim_id: selections.trim_id,
-            selected_options: [selections.paint_id, ...selections.selected_options]
-          })
+            selected_options: selectedOptionIds
+          }
         });
 
         const data = await response.json();
 
         if (!response.ok) {
           // Якщо бекенд повертає статус 400, відображаємо помилки
+          // і прибираємо стару ціну — вона більше не відповідає поточному вибору
           if (data.errors) {
             setValidationErrors(data.errors);
           }
+          setPricing(null);
         } else {
           // Якщо статус 200, зберігаємо прораховану ціну
           if (data.pricing) {
@@ -72,38 +148,8 @@ export const Configurator = () => {
       }
     };
 
-    // Оскільки ми зараз без піднятого Flask, закоментуємо реальний fetch
-    // і додамо клієнтську імітацію для візуалізації логіки бекенду.
-    /* validateConfiguration(); */
-
-    // --- ІМІТАЦІЯ БЕКЕНДУ ДЛЯ ПЕРЕВІРКИ UI ---
-    setTimeout(() => {
-      const mockErrors: string[] = [];
-      const opts = selections.selected_options;
-
-      if (opts.includes(20) && opts.includes(21)) {
-        mockErrors.push("Конфлікт: Опція 'Carbon Fiber Spoiler' несумісна з 'Panoramic Roof'.");
-      }
-      if (opts.includes(22) && !opts.includes(20)) {
-        mockErrors.push("Відсутня залежність: 'Track Telemetry' вимагає обов'язкового додавання 'Carbon Fiber Spoiler'.");
-      }
-
-      if (mockErrors.length > 0) {
-        setValidationErrors(mockErrors);
-        setPricing(null);
-      } else {
-        setValidationErrors([]);
-        setPricing({
-          base_price: 45000,
-          trim_cost: 5000,
-          options_total: opts.reduce((acc, curr) => acc + (availableOptions.find(o => o.id === curr)?.price || 0), 0),
-          total_price: 50000 + opts.reduce((acc, curr) => acc + (availableOptions.find(o => o.id === curr)?.price || 0), 0)
-        });
-      }
-    }, 300);
-    // ------------------------------------------
-
-  }, [selections]);
+    validateConfiguration();
+  }, [car, selections]);
 
   const toggleOption = (optionId: number) => {
     setSelections(prev => {
@@ -120,6 +166,31 @@ export const Configurator = () => {
   const handleColorChange = (optionId: number) => {
     setSelections({ ...selections, paint_id: optionId });
   };
+
+  const handleProceedToCheckout = () => {
+    if (!car || !currentTrim) return;
+
+    navigate('/checkout', {
+      state: {
+        car_id: selections.car_id,
+        trim_id: selections.trim_id,
+        selected_options: [
+          ...(selections.paint_id !== null ? [selections.paint_id] : []),
+          ...selections.selected_options
+        ],
+        car_label: `${car.brand} ${car.model_name}`,
+        trim_label: currentTrim.name,
+      }
+    });
+  };
+
+  if (isLoadingCar) {
+    return <div className="text-center py-20 text-gray-500 text-xl font-bold">Loading configurator...</div>;
+  }
+
+  if (!car || !currentTrim) {
+    return <div className="text-center py-20 text-red-500 text-xl font-bold">Failed to load car data.</div>;
+  }
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-140px)]">
@@ -152,7 +223,7 @@ export const Configurator = () => {
           </div>
           <div
             className="absolute inset-0 z-20 opacity-40 mix-blend-multiply transition-colors duration-500 ease-in-out"
-            style={{ backgroundColor: selections.paint_id === 10 ? '#dc3545' : selections.paint_id === 11 ? '#212529' : '#f8f9fa' }}
+            style={{ backgroundColor: selectedPaint?.hex_code ?? '#f8f9fa' }}
           ></div>
         </div>
       </div>
@@ -177,59 +248,83 @@ export const Configurator = () => {
         </div>
 
         <div className="p-6 flex-grow overflow-y-auto">
+          {activeTab === 'model' && (
+            <div>
+              <h3 className="text-xl font-bold mb-4">{car.brand} {car.model_name}</h3>
+              <p className="text-sm text-gray-500 mb-1">Base Price</p>
+              <p className="text-2xl font-bold text-gray-900">${car.base_price.toLocaleString()}</p>
+            </div>
+          )}
+
+          {activeTab === 'trim' && (
+            <div>
+              <h3 className="text-xl font-bold mb-4">Trim Level</h3>
+              <div className="space-y-3">
+                {car.trims.map(trim => (
+                  <div
+                    key={trim.id}
+                    onClick={() => applyTrimDefaults(trim)}
+                    className={`p-4 border rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
+                      selections.trim_id === trim.id ? 'border-red-600 bg-red-50' : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <h4 className="font-bold text-gray-900">{trim.name}</h4>
+                    <span className="text-gray-600">
+                      {trim.additional_cost > 0 ? `+$${trim.additional_cost.toLocaleString()}` : 'Included'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {activeTab === 'options' && (
             <div>
               <h3 className="text-xl font-bold mb-4">Additional Options</h3>
-              <div className="space-y-3">
-                {availableOptions.map(opt => {
-                  const isChecked = selections.selected_options.includes(opt.id);
-                  // Визначаємо, чи заблокована опція через несумісність (EXCLUDES)
-                  const isLockedByConflict = availableOptions.some(otherOpt =>
-                    selections.selected_options.includes(otherOpt.id) && otherOpt.excludes?.includes(opt.id)
-                  );
-
-                  return (
-                    <div
-                      key={opt.id}
-                      className={`p-4 border rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
-                        isChecked ? 'border-red-600 bg-red-50' : isLockedByConflict ? 'border-gray-200 bg-gray-100 opacity-60 cursor-not-allowed' : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                      onClick={() => !isLockedByConflict && toggleOption(opt.id)}
-                    >
-                      <div>
+              {additionalOptions.length === 0 ? (
+                <p className="text-sm text-gray-400 italic">No additional options for this trim.</p>
+              ) : (
+                <div className="space-y-3">
+                  {additionalOptions.map(opt => {
+                    const isChecked = selections.selected_options.includes(opt.id);
+                    return (
+                      <div
+                        key={opt.id}
+                        className={`p-4 border rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
+                          isChecked ? 'border-red-600 bg-red-50' : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                        onClick={() => toggleOption(opt.id)}
+                      >
                         <h4 className="font-bold text-gray-900">{opt.name}</h4>
-                        {isLockedByConflict && (
-                          <span className="text-xs text-red-600 font-semibold">Incompatible with current selection</span>
-                        )}
+                        <span className="text-gray-600">+${opt.price.toLocaleString()}</span>
                       </div>
-                      <span className="text-gray-600">+${opt.price}</span>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === 'paint' && (
             <div>
               <h3 className="text-xl font-bold mb-4">Exterior Color</h3>
-              <div className="flex gap-4">
-                {[
-                  { id: 10, name: 'Rosso Corsa', hex: '#dc3545' },
-                  { id: 11, name: 'Nero', hex: '#212529' },
-                  { id: 12, name: 'Bianco', hex: '#f8f9fa' }
-                ].map((color) => (
-                  <button
-                    key={color.id}
-                    onClick={() => handleColorChange(color.id)}
-                    title={color.name}
-                    className={`w-12 h-12 rounded-full shadow-md border-2 transition-transform ${
-                      selections.paint_id === color.id ? 'border-gray-900 scale-110' : 'border-gray-300 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: color.hex }}
-                  />
-                ))}
-              </div>
+              {paintOptions.length === 0 ? (
+                <p className="text-sm text-gray-400 italic">No color options for this trim.</p>
+              ) : (
+                <div className="flex gap-4">
+                  {paintOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      onClick={() => handleColorChange(opt.id)}
+                      title={opt.name}
+                      className={`w-12 h-12 rounded-full shadow-md border-2 transition-transform ${
+                        selections.paint_id === opt.id ? 'border-gray-900 scale-110' : 'border-gray-300 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: opt.hex_code ?? '#f8f9fa' }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -244,11 +339,11 @@ export const Configurator = () => {
           </div>
 
           <button
-            onClick={() => navigate('/checkout')}
+            onClick={handleProceedToCheckout}
             disabled={validationErrors.length > 0 || isValidating}
             className={`w-full font-bold py-3 rounded-lg transition-colors ${
-              validationErrors.length > 0 
-                ? 'bg-zinc-700 text-zinc-500 cursor-not-allowed' 
+              validationErrors.length > 0
+                ? 'bg-zinc-700 text-zinc-500 cursor-not-allowed'
                 : 'bg-red-600 hover:bg-red-700 text-white'
             }`}
           >
