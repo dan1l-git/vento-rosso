@@ -18,6 +18,7 @@ class User(db.Model):
 
     orders = db.relationship('Order', backref='user', lazy=True)
     sessions = db.relationship('VisitorSession', backref='user', lazy=True)
+    auth_sessions = db.relationship('UserSession', backref='user', lazy=True)
 
 class VisitorSession(db.Model):
     __tablename__ = 'visitor_sessions'
