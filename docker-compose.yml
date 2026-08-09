@@ -27,7 +27,9 @@ services:
   web:
     build: ./backend
     container_name: vento_rosso_backend
-    command: flask run --host=0.0.0.0 --port=5000 --reload
+    # python run.py (not `flask run`) — Flask-SocketIO needs socketio.run()
+    # to actually deliver WebSocket broadcasts, see backend/run.py for why.
+    command: python run.py
     volumes:
       - ./backend:/app
     ports:

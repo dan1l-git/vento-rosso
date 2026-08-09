@@ -58,7 +58,14 @@ app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=15)
 
 
 jwt = JWTManager(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+
+# Explicit async_mode='threading' — the container runs `flask run` (plain
+# Werkzeug dev server), not `socketio.run()`/an eventlet-patched server.
+# flask-socketio auto-detects eventlet when it's importable and silently
+# breaks broadcast delivery under this run command (handshake succeeds,
+# but emit() never reaches connected clients) — threading mode is the
+# combination flask-socketio actually supports here.
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 # Initialize database and migrations
 db.init_app(app)
@@ -109,5 +116,8 @@ app.register_blueprint(configurator_bp, url_prefix='/api/configurator')
 def health_check():
     return {"status": "ok", "message": "Vento Rosso API is running, and containers are connected!"}, 200
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True)
+# Entrypoint is backend/run.py, not `python app.py` directly — this module
+# has a circular import with tasks.py (tasks.py does `from app import
+# celery_app`) that only resolves correctly when `app` is imported under
+# its real module name. Running this file as __main__ registers it in
+# sys.modules as '__main__' instead of 'app', which breaks that import.

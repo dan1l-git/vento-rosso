@@ -34,7 +34,7 @@ reportlab==4.1.0
 Faker==25.2.0
 
 flask-socketio
-eventlet
+simple-websocket==1.1.0
 
 # Dependency Injection
 dependency-injector==4.49.1

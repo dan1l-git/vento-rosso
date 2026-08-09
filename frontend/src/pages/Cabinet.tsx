@@ -36,9 +36,12 @@ export const Cabinet = () => {
 
     fetchOrders();
 
+    // transports: ['polling'] — see hooks/useAnalyticsData.ts for why the
+    // WebSocket transport is disabled (it crashes under this dev server).
     const socket: Socket = io('http://127.0.0.1:5001', {
       auth: { token: localStorage.getItem('access_token') },
       autoConnect: true,
+      transports: ['polling'],
     });
 
     socket.on('connect', () => {
