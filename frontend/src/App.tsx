@@ -8,6 +8,8 @@ import { Admin } from './pages/Admin';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Analytics } from './pages/Analytics';
+import { CarManagementList } from './pages/CarManagementList';
+import { CarEditor } from './pages/CarEditor';
 
 function App() {
   return (
@@ -38,6 +40,21 @@ function App() {
             <Route path="admin" element={
               <ProtectedRoute requiredRole="ADMIN">
                 <Admin />
+              </ProtectedRoute>
+            } />
+            <Route path="admin/cars" element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <CarManagementList />
+              </ProtectedRoute>
+            } />
+            <Route path="admin/cars/new" element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <CarEditor mode="create" />
+              </ProtectedRoute>
+            } />
+            <Route path="admin/cars/:carId" element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <CarEditor mode="edit" />
               </ProtectedRoute>
             } />
           </Route>
