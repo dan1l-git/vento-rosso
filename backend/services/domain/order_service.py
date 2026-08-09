@@ -1,6 +1,7 @@
 from repositories.order_repository import OrderRepository
 from repositories.user_repository import UserRepository
 from services.price_calculator import PriceCalculator
+from services.analytics_service import AnalyticsService
 from services.domain.order_exceptions import InvalidConfigurationError, OrderNotFoundError, UserNotFoundError
 
 from enums.order_status import OrderStatus
@@ -51,6 +52,26 @@ class OrderService:
             'order_id': order.id,
             'new_status': new_status.value
         })
+
+        # A completed order moves the revenue numbers — push a delta (not a
+        # full refetch) so the Analytics dashboard can patch its KPI cards
+        # and the last point of the revenue trend chart live.
+        if new_status == OrderStatus.COMPLETED:
+            financials = AnalyticsService.get_financial_summary()
+            revenue_vs_target = AnalyticsService.get_revenue_vs_target()
+            if 'message' not in financials and revenue_vs_target:
+                self.socketio.emit('analytics_update', {
+                    'financials': {
+                        'total_revenue': financials['total_revenue'],
+                        'average_check': financials['average_check'],
+                        'total_completed_orders': financials['total_completed_orders'],
+                    },
+                    'revenue_vs_target': revenue_vs_target,
+                    'latest_point': {
+                        'month': revenue_vs_target['period'],
+                        'revenue': revenue_vs_target['actual'],
+                    },
+                })
 
         try:
             user_email = order.user.email if order.user else "Unknown Client"

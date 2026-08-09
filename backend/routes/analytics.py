@@ -1,6 +1,10 @@
 from flask import Blueprint, jsonify
 
 from services.analytics_service import AnalyticsService
+from utils.decorators import admin_required
+
+from flask_pydantic import validate
+from schemas.analytics_schemas import UpdateTargetRequest
 
 analytics_bp = Blueprint('analytics_bp', __name__)
 
@@ -35,14 +39,14 @@ def get_sales_forecast():
     }), 200
 
 
-@analytics_bp.route('/api/analytics/charts/sales-trend', methods=['GET'])
-def get_sales_trend_chart():
+@analytics_bp.route('/api/analytics/revenue-timeseries', methods=['GET'])
+def get_revenue_timeseries():
     """
-    Returns the generated sales trend chart in Base64 format.
+    Returns raw monthly revenue points for the frontend's interactive line chart.
     """
-    chart_base64 = AnalyticsService.generate_sales_trend_chart()
+    data = AnalyticsService.get_revenue_timeseries()
 
-    if not chart_base64:
+    if not data:
         return jsonify({
             "status": "error",
             "message": "Немає даних для побудови графіка"
@@ -50,32 +54,38 @@ def get_sales_trend_chart():
 
     return jsonify({
         "status": "success",
-        "data": {
-            "chart_type": "sales_trend",
-            "image_base64": chart_base64,
-            "mime_type": "image/png"
-        }
+        "data": data
     }), 200
 
 
-@analytics_bp.route('/api/analytics/charts/options-heatmap', methods=['GET'])
-def get_options_heatmap_chart():
-    """
-    Returns the generated option compatibility heatmap in Base64 format.
-    """
-    chart_base64 = AnalyticsService.generate_options_heatmap_chart()
+@analytics_bp.route('/api/analytics/target', methods=['PATCH'])
+@admin_required()
+@validate(body=UpdateTargetRequest)
+def update_target(body: UpdateTargetRequest):
+    """Admin-editable monthly revenue target — persisted in analytics_targets."""
+    AnalyticsService.set_target(body.monthly_target)
+    data = AnalyticsService.get_revenue_vs_target()
 
-    if not chart_base64:
+    return jsonify({
+        "status": "success",
+        "data": data
+    }), 200
+
+
+@analytics_bp.route('/api/analytics/revenue-vs-target', methods=['GET'])
+def get_revenue_vs_target():
+    """
+    Returns current month's revenue against the fixed monthly target.
+    """
+    data = AnalyticsService.get_revenue_vs_target()
+
+    if not data:
         return jsonify({
             "status": "error",
-            "message": "Немає даних для побудови теплової карти"
+            "message": "Немає даних для розрахунку прогресу цілі"
         }), 404
 
     return jsonify({
         "status": "success",
-        "data": {
-            "chart_type": "options_heatmap",
-            "image_base64": chart_base64,
-            "mime_type": "image/png"
-        }
+        "data": data
     }), 200

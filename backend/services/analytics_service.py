@@ -1,22 +1,32 @@
-import base64
-import io
-import threading
-
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sns
 from sqlalchemy import text
 
 from database import db
-
-# Global lock for Matplotlib to prevent thread race conditions
-chart_lock = threading.Lock()
+from models import AnalyticsTarget
 
 
 class AnalyticsService:
     """Service for data processing and business analytics using Pandas."""
+
+    # Used only if the admin has never set a target yet (analytics_targets
+    # is empty) — a sane starting point, not a hardcoded ceiling anymore.
+    DEFAULT_MONTHLY_REVENUE_TARGET = 3000000.0
+
+    @staticmethod
+    def get_current_target() -> float:
+        row = AnalyticsTarget.query.order_by(AnalyticsTarget.id.desc()).first()
+        return float(row.monthly_revenue_target) if row else AnalyticsService.DEFAULT_MONTHLY_REVENUE_TARGET
+
+    @staticmethod
+    def set_target(new_target: float) -> float:
+        row = AnalyticsTarget.query.order_by(AnalyticsTarget.id.desc()).first()
+        if row:
+            row.monthly_revenue_target = new_target
+        else:
+            row = AnalyticsTarget(monthly_revenue_target=new_target)
+            db.session.add(row)
+        db.session.commit()
+        return float(row.monthly_revenue_target)
 
     @staticmethod
     def get_financial_summary() -> dict:
@@ -135,6 +145,7 @@ class AnalyticsService:
 
         sma_3 = monthly_revenue.rolling(window=3).mean()
         next_month_forecast = float(sma_3.iloc[-1])
+        forecast_period = (monthly_revenue.index[-1] + pd.DateOffset(months=1)).strftime('%Y-%m')
 
         last_month_actual = float(monthly_revenue.iloc[-1])
         previous_month_actual = float(monthly_revenue.iloc[-2])
@@ -146,97 +157,57 @@ class AnalyticsService:
             "historical_data_months": len(monthly_revenue),
             "last_month_revenue": round(last_month_actual, 2),
             "next_month_forecast": round(next_month_forecast, 2),
+            "forecast_period": forecast_period,
             "forecast_method": "Simple Moving Average (3-month window)",
             "mom_growth_percent": round(growth_rate, 2)
         }
 
     @classmethod
-    def generate_sales_trend_chart(cls) -> str:
+    def get_revenue_timeseries(cls) -> dict:
         """
-        Generates a sales trend chart using Seaborn and returns it as Base64.
+        Raw monthly revenue points for the frontend's interactive line chart
+        (replaces the old server-rendered PNG — same underlying series as
+        get_sales_forecast(), just returned as JSON instead of drawn).
         """
-        # Use our shared method
         monthly_revenue = cls._get_monthly_revenue_series()
 
         if monthly_revenue is None:
             return None
 
-        # Convert Series back to DataFrame for convenient plotting in Seaborn
-        revenue_df = monthly_revenue.reset_index()
+        series = [
+            {"month": month.strftime('%Y-%m'), "revenue": round(float(revenue), 2)}
+            for month, revenue in monthly_revenue.items()
+        ]
+        return {"series": series}
 
-        with chart_lock:
-            plt.figure(figsize=(10, 5))
-            sns.set_theme(style="whitegrid")
-
-            ax = sns.lineplot(
-                data=revenue_df,
-                x='created_at',
-                y='total_price',
-                marker='o',
-                color='#dc3545',
-                linewidth=2.5
-            )
-
-            plt.title('Динаміка доходу по місяцях', fontsize=16, pad=15)
-            plt.xlabel('Дата', fontsize=12)
-            plt.ylabel('Дохід (USD)', fontsize=12)
-            plt.xticks(rotation=45)
-            plt.tight_layout()
-
-            buf = io.BytesIO()
-            plt.savefig(buf, format='png', dpi=100)
-            plt.close()
-            buf.seek(0)
-
-        return base64.b64encode(buf.read()).decode('utf-8')
-
-    @staticmethod
-    def generate_options_heatmap_chart() -> str:
+    @classmethod
+    def get_revenue_vs_target(cls) -> dict:
         """
-        Generates a compatibility heatmap for options — how often clients
-        choose specific additional options together in one order (Base64/PNG).
+        Current month's revenue against the fixed monthly target — feeds the
+        Revenue vs Target gauge (replaces the removed options co-occurrence
+        heatmap).
         """
-        query = text("""
-                     SELECT oo.order_id, o.name AS option_name
-                     FROM order_options oo
-                              JOIN options o ON oo.option_id = o.id
-                     """)
+        monthly_revenue = cls._get_monthly_revenue_series()
 
-        df = pd.read_sql_query(query, con=db.engine)
-
-        if df.empty:
+        if monthly_revenue is None or monthly_revenue.empty:
             return None
 
-        # Create a co-occurrence matrix via self-merge on orders
-        merged = df.merge(df, on='order_id')
+        current_period = monthly_revenue.index[-1]
+        actual = float(monthly_revenue.iloc[-1])
+        target = cls.get_current_target()
+        percent_of_target = round((actual / target) * 100, 1) if target > 0 else 0.0
 
-        # Build the cross-tabulation matrix
-        co_occurrence = pd.crosstab(merged['option_name_x'], merged['option_name_y'])
+        if percent_of_target >= 70:
+            status = "on_track"
+        elif percent_of_target >= 40:
+            status = "at_risk"
+        else:
+            status = "off_track"
 
-        with chart_lock:
-            plt.figure(figsize=(9, 7))
-            sns.set_theme(style="white")
-
-            # Draw the heatmap using Seaborn
-            sns.heatmap(
-                co_occurrence,
-                annot=True,
-                fmt="d",
-                cmap="YlOrRd",
-                square=True,
-                cbar_kws={'label': 'Кількість спільних замовлень'}
-            )
-
-            plt.title('Матриця сумісності та спільного вибору опцій (Co-occurrence)', fontsize=14, pad=15)
-            plt.xlabel('Обрана опція', fontsize=11)
-            plt.ylabel('Обрана опція', fontsize=11)
-            plt.xticks(rotation=45, ha='right')
-            plt.tight_layout()
-
-            # Write to memory buffer
-            buf = io.BytesIO()
-            plt.savefig(buf, format='png', dpi=100)
-            plt.close()
-            buf.seek(0)
-
-        return base64.b64encode(buf.read()).decode('utf-8')
+        return {
+            "target": target,
+            "actual": round(actual, 2),
+            "percent_of_target": percent_of_target,
+            "period": current_period.strftime('%Y-%m'),
+            "status": status
+        }

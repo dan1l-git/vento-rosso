@@ -5,6 +5,7 @@ from .option import OptionCategory, Option, TrimOption
 from .rule import CompatibilityRule
 from .order import Order, OrderOption
 from .car_image import CarImage
+from .analytics_target import AnalyticsTarget
 
 __all__ = [
     "User", "VisitorSession", "UserSession",
@@ -13,4 +14,5 @@ __all__ = [
     "CompatibilityRule",
     "Order", "OrderOption",
     "CarImage",
+    "AnalyticsTarget",
 ]
