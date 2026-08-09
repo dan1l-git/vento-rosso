@@ -17,8 +17,8 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     orders = db.relationship('Order', backref='user', lazy=True)
-    sessions = db.relationship('VisitorSession', backref='user', lazy=True)
-    auth_sessions = db.relationship('UserSession', backref='user', lazy=True)
+    sessions = db.relationship('VisitorSession', backref='user', lazy=True, cascade="all, delete-orphan")
+    auth_sessions = db.relationship('UserSession', backref='user', lazy=True, cascade="all, delete-orphan")
 
 class VisitorSession(db.Model):
     __tablename__ = 'visitor_sessions'

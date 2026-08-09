@@ -7,10 +7,13 @@ from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
 from services.domain.user_service import UserService, REFRESH_TOKEN_TTL
-from services.domain.user_exceptions import EmailAlreadyExistsError, InvalidCredentialsError, InvalidRefreshTokenError
+from services.domain.user_exceptions import (
+    EmailAlreadyExistsError, InvalidCredentialsError, InvalidRefreshTokenError,
+    UserNotFoundError, CannotDeleteSelfError, LastAdminError,
+)
 
 from flask_pydantic import validate
-from schemas.user_schemas import CreateUserRequest, LoginRequest, RegisterRequest, CheckEmailRequest
+from schemas.user_schemas import CreateUserRequest, UpdateUserRequest, LoginRequest, RegisterRequest, CheckEmailRequest
 
 from dependency_injector.wiring import inject, Provide
 from containers import Container
@@ -106,7 +109,8 @@ def create_user_direct(body: CreateUserRequest, user_service: UserService = Prov
             body.password,
             body.first_name,
             body.last_name,
-            body.role
+            body.role,
+            body.phone
         )
         return jsonify({
             "message": f"User {new_user.email} created successfully with role {new_user.role}",
@@ -127,3 +131,54 @@ def logout_all(user_service: UserService = Provide[Container.user_service]):
     response = jsonify({"message": "Logged out from all devices"})
     response.delete_cookie(REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH)
     return response, 200
+
+
+@users_bp.route('/admins', methods=['GET'])
+@admin_required()
+@inject
+def get_admins(user_service: UserService = Provide[Container.user_service]):
+    return jsonify(user_service.get_admins()), 200
+
+
+@users_bp.route('/admins/<int:user_id>', methods=['GET'])
+@admin_required()
+@inject
+def get_admin_details(user_id, user_service: UserService = Provide[Container.user_service]):
+    try:
+        return jsonify(user_service.get_admin_details(user_id)), 200
+    except UserNotFoundError:
+        return jsonify({"error": "Admin not found"}), 404
+
+
+@users_bp.route('/<int:user_id>', methods=['PATCH'])
+@admin_required()
+@validate(body=UpdateUserRequest)
+@inject
+def update_user(user_id, body: UpdateUserRequest, user_service: UserService = Provide[Container.user_service]):
+    try:
+        user_service.update_user(user_id, **body.model_dump(exclude_none=True))
+        return jsonify({"message": "User updated"}), 200
+    except UserNotFoundError:
+        return jsonify({"error": "User not found"}), 404
+    except EmailAlreadyExistsError as e:
+        return jsonify({"error": str(e)}), 409
+    except RepositoryError as e:
+        return jsonify({"error": "Could not update user", "details": str(e)}), 400
+
+
+@users_bp.route('/<int:user_id>', methods=['DELETE'])
+@admin_required()
+@jwt_required()
+@inject
+def delete_user(user_id, user_service: UserService = Provide[Container.user_service]):
+    try:
+        user_service.delete_user(user_id, get_jwt_identity())
+        return jsonify({"message": "User deleted"}), 200
+    except CannotDeleteSelfError as e:
+        return jsonify({"error": str(e)}), 400
+    except LastAdminError as e:
+        return jsonify({"error": str(e)}), 400
+    except UserNotFoundError:
+        return jsonify({"error": "User not found"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not delete user — it may have existing orders", "details": str(e)}), 400

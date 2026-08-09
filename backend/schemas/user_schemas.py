@@ -18,6 +18,14 @@ class CreateUserRequest(BaseModel):
     role: Role
     first_name: str
     last_name: str
+    phone: str | None = None
+
+class UpdateUserRequest(BaseModel):
+    email: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    phone: str | None = None
+    password: str | None = None
 
 class CheckEmailRequest(BaseModel):
     email: str

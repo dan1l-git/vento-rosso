@@ -9,3 +9,15 @@ class InvalidCredentialsError(Exception):
 class InvalidRefreshTokenError(Exception):
     """Raised when a refresh token is missing, unknown, expired, or already rotated."""
     pass
+
+class UserNotFoundError(Exception):
+    """Raised when a user doesn't exist."""
+    pass
+
+class CannotDeleteSelfError(Exception):
+    """Raised when an admin tries to delete their own account."""
+    pass
+
+class LastAdminError(Exception):
+    """Raised when deleting a user would leave the system with no admins."""
+    pass
