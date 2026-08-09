@@ -18,3 +18,7 @@ class TrimRepository(BaseRepository):
             override_price=override_price
         )
         return self.save(new_link)
+
+    def unlink_option(self, link):
+        """Remove an existing Trim<->Option link (delete the join row itself)."""
+        self.delete(link)

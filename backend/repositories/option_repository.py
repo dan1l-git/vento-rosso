@@ -11,3 +11,6 @@ class OptionRepository(BaseRepository):
 
     def create_category(self, **kwargs):
         return self.save(OptionCategory(**kwargs))
+
+    def get_all_categories(self):
+        return OptionCategory.query.all()

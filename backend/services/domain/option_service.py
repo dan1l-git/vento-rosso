@@ -13,6 +13,19 @@ class OptionService:
     def create_category(self, name, ui_type):
         return self.option_repository.create_category(name=name, ui_type=ui_type)
 
+    def get_all_options(self):
+        options = self.option_repository.get_all()
+        return [
+            {"id": o.id, "category_id": o.category_id, "name": o.name,
+             "base_price": float(o.base_price), "hex_code": o.hex_code,
+             "visual_asset_url": o.visual_asset_url}
+            for o in options
+        ]
+
+    def get_all_categories(self):
+        categories = self.option_repository.get_all_categories()
+        return [{"id": c.id, "name": c.name, "ui_type": c.ui_type} for c in categories]
+
     def create_option(self, category_id, name, base_price, hex_code, file=None):
         visual_asset_url = None
         if file is not None and file.filename != '':

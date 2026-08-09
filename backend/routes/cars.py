@@ -1,13 +1,16 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, Response
 
 from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
 from services.domain.car_service import CarService
-from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError
 
 from flask_pydantic import validate
-from schemas.car_schemas import CreateCarRequest, CreateTrimRequest, LinkOptionToTrimRequest
+from schemas.car_schemas import (
+    CreateCarRequest, UpdateCarRequest, CreateTrimRequest,
+    LinkOptionToTrimRequest, CreateCarImageRequest,
+)
 
 from dependency_injector.wiring import inject, Provide
 from containers import Container
@@ -38,6 +41,18 @@ def get_all_cars_admin(car_service: CarService = Provide[Container.car_service])
     return jsonify(car_service.get_all_cars_admin()), 200
 
 
+@cars_bp.route('/admin/<int:car_id>', methods=['GET'])
+@admin_required()
+@inject
+def get_car_admin(car_id, car_service: CarService = Provide[Container.car_service]):
+    """Same as GET /<car_id>, but ignores is_active — used by the edit window
+    so drafts (not yet published) can still be opened for editing."""
+    try:
+        return jsonify(car_service.get_car_details_admin(car_id)), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Car not found"}), 404
+
+
 @cars_bp.route('', methods=['POST'])
 @admin_required()
 @validate(body=CreateCarRequest)
@@ -49,11 +64,43 @@ def create_car(body: CreateCarRequest, car_service: CarService = Provide[Contain
             body.brand,
             body.model_name,
             body.base_price,
-            body.is_active
+            body.is_active,
+            body.description
         )
         return jsonify({"message": "Car created successfully", "car_id": new_car.id}), 201
     except RepositoryError as e:
         return jsonify({"error": "Could not create car", "details": str(e)}), 400
+
+
+@cars_bp.route('/<int:car_id>', methods=['PATCH'])
+@admin_required()
+@validate(body=UpdateCarRequest)
+@inject
+def update_car(car_id, body: UpdateCarRequest, car_service: CarService = Provide[Container.car_service]):
+    """Partial update of car basics + is_active — also doubles as the
+    'publish' action from the edit window (body: {"is_active": true})."""
+    try:
+        car_service.update_car(car_id, **body.model_dump(exclude_none=True))
+        return jsonify({"message": "Car updated"}), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Car not found"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not update car", "details": str(e)}), 400
+
+
+@cars_bp.route('/<int:car_id>', methods=['DELETE'])
+@admin_required()
+@inject
+def delete_car(car_id, car_service: CarService = Provide[Container.car_service]):
+    """Permanently deletes a car (and its trims/options-links/images).
+    Fails with 400 if any of its trims already has real orders against it."""
+    try:
+        car_service.delete_car(car_id)
+        return jsonify({"message": "Car deleted"}), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Car not found"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not delete car — it may have existing orders", "details": str(e)}), 400
 
 
 @cars_bp.route('/<int:car_id>/trims', methods=['POST'])
@@ -94,3 +141,47 @@ def link_option_to_trim(trim_id, body: LinkOptionToTrimRequest, car_service: Car
         return jsonify({"error": f"Option #{body.option_id} already linked to trim #{trim_id}"}), 409
     except RepositoryError as e:
         return jsonify({"error": "Could not link option", "details": str(e)}), 400
+
+
+@cars_bp.route('/trims/<int:trim_id>/options/<int:option_id>', methods=['DELETE'])
+@admin_required()
+@inject
+def unlink_option_from_trim(trim_id, option_id, car_service: CarService = Provide[Container.car_service]):
+    try:
+        car_service.unlink_option_from_trim(trim_id, option_id)
+        return jsonify({"message": f"Option #{option_id} unlinked from trim #{trim_id}"}), 200
+    except OptionNotLinkedError:
+        return jsonify({"error": "Option is not linked to this trim"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not unlink option", "details": str(e)}), 400
+
+
+@cars_bp.route('/<int:car_id>/images', methods=['POST'])
+@admin_required()
+@validate(form=CreateCarImageRequest)
+@inject
+def upload_car_image(car_id, form: CreateCarImageRequest, car_service: CarService = Provide[Container.car_service]):
+    file = request.files.get('file')
+    if file is None or file.filename == '':
+        return jsonify({"error": "file is required"}), 400
+    try:
+        image = car_service.add_car_image(
+            car_id=car_id, trim_id=form.trim_id, option_id=form.option_id,
+            angle=form.angle, file=file
+        )
+        return jsonify({"message": "Image uploaded", "image_id": image.id}), 201
+    except CarNotFoundError:
+        return jsonify({"error": "Car not found"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not upload image", "details": str(e)}), 400
+
+
+# Public — same visibility level as GET '' / GET '/<car_id>' above. Not gated behind
+# admin_required so a plain <img src="/api/cars/images/<id>"> works without a token.
+@cars_bp.route('/images/<int:image_id>', methods=['GET'])
+@inject
+def get_car_image(image_id, car_service: CarService = Provide[Container.car_service]):
+    image = car_service.get_car_image(image_id)
+    if image is None:
+        return jsonify({"error": "Image not found"}), 404
+    return Response(image.image_data, mimetype=image.mime_type)

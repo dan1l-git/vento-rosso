@@ -5,11 +5,13 @@ class Car(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     brand = db.Column(db.String(50), nullable=False)
     model_name = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=True)
     base_price = db.Column(db.Numeric(10, 2), nullable=False)
     is_active = db.Column(db.Boolean, default=True)
 
     trims = db.relationship('Trim', backref='car', lazy=True, cascade="all, delete-orphan")
     rules = db.relationship('CompatibilityRule', backref='car', lazy=True, cascade="all, delete-orphan")
+    images = db.relationship('CarImage', backref='car', lazy=True, cascade="all, delete-orphan")
 
 class Trim(db.Model):
     __tablename__ = 'trims'

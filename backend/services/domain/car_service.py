@@ -1,16 +1,20 @@
 from repositories.car_repository import CarRepository
 from repositories.trim_repository import TrimRepository
-from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError
+from repositories.car_image_repository import CarImageRepository
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError
 
 class CarService:
-    def __init__(self, car_repository: CarRepository, trim_repository: TrimRepository):
+    def __init__(self, car_repository: CarRepository, trim_repository: TrimRepository,
+                 car_image_repository: CarImageRepository):
         self.car_repository = car_repository
         self.trim_repository = trim_repository
+        self.car_image_repository = car_image_repository
 
-    def create_car(self, brand, model_name, base_price, is_active):
+    def create_car(self, brand, model_name, base_price, is_active, description=None):
         return self.car_repository.create(
             brand=brand,
             model_name=model_name,
+            description=description,
             base_price=base_price,
             is_active=is_active
         )
@@ -31,6 +35,13 @@ class CarService:
 
         return self.trim_repository.link_option(trim_id, option_id, is_default, override_price)
 
+    def unlink_option_from_trim(self, trim_id, option_id):
+        link = self.trim_repository.check_option_linked(trim_id, option_id)
+        if link is None:
+            raise OptionNotLinkedError(f"Option #{option_id} is not linked to trim with id: {trim_id}")
+
+        self.trim_repository.unlink_option(link)
+
     def get_active_cars(self):
         cars = self.car_repository.get_active_cars()
         return [
@@ -43,8 +54,34 @@ class CarService:
         if not car:
             raise CarNotFoundError(f"Car not found or inactive: {car_id}")
 
+        return {
+            "id": car.id, "brand": car.brand, "model_name": car.model_name,
+            "description": car.description, "base_price": float(car.base_price),
+            "trims": self._serialize_trims(car.trims)
+        }
+
+    def get_car_details_admin(self, car_id):
+        """Same as get_car_details, but ignores the is_active filter (drafts included)
+        and adds is_active + the photo gallery — used by the edit window."""
+        car = self.car_repository.get_car_with_trims(car_id, active_only=False)
+        if not car:
+            raise CarNotFoundError(f"Car not found: {car_id}")
+
+        images = self.car_image_repository.get_by_car(car_id)
+        images_data = [
+            {"id": img.id, "angle": img.angle.value, "trim_id": img.trim_id, "option_id": img.option_id}
+            for img in images
+        ]
+
+        return {
+            "id": car.id, "brand": car.brand, "model_name": car.model_name,
+            "description": car.description, "base_price": float(car.base_price), "is_active": car.is_active,
+            "trims": self._serialize_trims(car.trims), "images": images_data
+        }
+
+    def _serialize_trims(self, trims):
         trims_data = []
-        for trim in car.trims:
+        for trim in trims:
             options_data = []
             for link in trim.options:
                 opt = link.option
@@ -58,16 +95,47 @@ class CarService:
                 "id": trim.id, "name": trim.name,
                 "additional_cost": float(trim.additional_cost), "options": options_data
             })
-
-        return {
-            "id": car.id, "brand": car.brand, "model_name": car.model_name,
-            "base_price": float(car.base_price), "trims": trims_data
-        }
+        return trims_data
 
     def get_all_cars_admin(self):
         cars = self.car_repository.get_all()
-        return [
-            {"id": c.id, "brand": c.brand, "model_name": c.model_name,
-             "base_price": float(c.base_price), "is_active": c.is_active}
-            for c in cars
-        ]
+        result = []
+        for c in cars:
+            cover = self.car_image_repository.get_cover_for_car(c.id)
+            result.append({
+                "id": c.id, "brand": c.brand, "model_name": c.model_name,
+                "base_price": float(c.base_price), "is_active": c.is_active,
+                "cover_image_id": cover.id if cover else None,
+            })
+        return result
+
+    def update_car(self, car_id, **fields):
+        car = self.car_repository.get_by_id(car_id)
+        if car is None:
+            raise CarNotFoundError(f"No such car with id: {car_id}")
+        return self.car_repository.update(car, **fields)
+
+    def delete_car(self, car_id):
+        car = self.car_repository.get_by_id(car_id)
+        if car is None:
+            raise CarNotFoundError(f"No such car with id: {car_id}")
+        # Trims/rules/images cascade at the ORM level (Car model relationships).
+        # If any trim already has real orders against it, the DB FK on
+        # orders.trim_id (no ON DELETE cascade) rejects the delete and
+        # BaseRepository.delete surfaces it as a RepositoryError.
+        self.car_repository.delete(car)
+
+    def add_car_image(self, car_id, trim_id, option_id, angle, file):
+        car = self.car_repository.get_by_id(car_id)
+        if car is None:
+            raise CarNotFoundError(f"No such car with id: {car_id}")
+
+        return self.car_image_repository.create(
+            car_id=car_id, trim_id=trim_id, option_id=option_id,
+            angle=angle,
+            image_data=file.read(),
+            mime_type=file.mimetype or 'application/octet-stream',
+        )
+
+    def get_car_image(self, image_id):
+        return self.car_image_repository.get_by_id(image_id)

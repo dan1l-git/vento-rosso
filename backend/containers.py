@@ -4,6 +4,7 @@ from database import db
 from repositories.car_repository import CarRepository
 from repositories.trim_repository import TrimRepository
 from repositories.option_repository import OptionRepository
+from repositories.car_image_repository import CarImageRepository
 from repositories.user_repository import UserRepository
 from repositories.order_repository import OrderRepository
 from repositories.session_repository import SessionRepository
@@ -34,6 +35,7 @@ class Container(containers.DeclarativeContainer):
     car_repository = providers.Singleton(CarRepository, session=db_session)
     trim_repository = providers.Singleton(TrimRepository, session=db_session)
     option_repository = providers.Singleton(OptionRepository, session=db_session)
+    car_image_repository = providers.Singleton(CarImageRepository, session=db_session)
     user_repository = providers.Singleton(UserRepository, session=db_session)
     order_repository = providers.Singleton(OrderRepository, session=db_session)
     session_repository = providers.Singleton(SessionRepository, session=db_session)
@@ -42,6 +44,7 @@ class Container(containers.DeclarativeContainer):
         CarService,
         car_repository=car_repository,
         trim_repository=trim_repository,
+        car_image_repository=car_image_repository,
     )
 
     user_service = providers.Factory(

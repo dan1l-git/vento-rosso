@@ -14,6 +14,21 @@ from containers import Container
 # New Blueprint for the Options and Categories resource
 options_bp = Blueprint('options', __name__)
 
+# Read endpoints — admin-only catalog for pickers (linking options to trims)
+@options_bp.route('', methods=['GET'])
+@admin_required()
+@inject
+def list_options(option_service: OptionService = Provide[Container.option_service]):
+    return jsonify(option_service.get_all_options()), 200
+
+
+@options_bp.route('/categories', methods=['GET'])
+@admin_required()
+@inject
+def list_categories(option_service: OptionService = Provide[Container.option_service]):
+    return jsonify(option_service.get_all_categories()), 200
+
+
 # Option categories managment
 @options_bp.route('/categories', methods=['POST'])
 @admin_required()
