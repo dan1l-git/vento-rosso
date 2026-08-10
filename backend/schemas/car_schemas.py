@@ -29,3 +29,7 @@ class CreateCarImageRequest(BaseModel):
     angle: CarImageAngle
     trim_id: int | None = None
     option_id: int | None = None
+
+class UpdateCarImageRequest(BaseModel):
+    trim_id: int | None = None
+    option_id: int | None = None

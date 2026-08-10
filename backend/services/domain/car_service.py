@@ -46,11 +46,15 @@ class CarService:
         cars = self.car_repository.get_active_cars()
         result = []
         for c in cars:
-            cover = self.car_image_repository.get_cover_for_car(c.id)
+            color_option_id = self._get_default_color_option_id(c.trims)
+            images = (
+                self.car_image_repository.get_by_car_and_option(c.id, color_option_id)
+                if color_option_id else []
+            )
             result.append({
                 "id": c.id, "brand": c.brand, "model_name": c.model_name,
                 "base_price": float(c.base_price), "description": c.description,
-                "cover_image_id": cover.id if cover else None,
+                "image_ids": [img.id for img in images],
                 "engine": self._get_default_engine(c.trims),
             })
         return result
@@ -146,6 +150,22 @@ class CarService:
     def get_car_image(self, image_id):
         return self.car_image_repository.get_by_id(image_id)
 
+    def update_car_image(self, image_id, trim_id, option_id):
+        image = self.car_image_repository.get_by_id(image_id)
+        if image is None:
+            return None
+        # Always set both fields (not exclude_none-style partial update) —
+        # this is the only way the admin can clear a photo back to "all
+        # trims" / "no color" after it was tagged, not just reassign it.
+        return self.car_image_repository.update(image, trim_id=trim_id, option_id=option_id)
+
+    def delete_car_image(self, image_id):
+        image = self.car_image_repository.get_by_id(image_id)
+        if image is None:
+            return False
+        self.car_image_repository.delete(image)
+        return True
+
     @staticmethod
     def _get_default_engine(trims):
         if not trims:
@@ -157,3 +177,18 @@ class CarService:
             None
         )
         return engine_link.option.name if engine_link else None
+
+    @staticmethod
+    def _get_default_color_option_id(trims):
+        if not trims:
+            return None
+        cheapest_trim = min(trims, key=lambda t: t.additional_cost)
+        # Unlike engine, colors are never marked is_default through the admin
+        # UI (CarEditor has no control for it, the API defaults it to False)
+        # — so we match Configurator.tsx's own convention instead: the first
+        # option in the trim that has a hex_code, is_default or not.
+        color_link = next(
+            (link for link in cheapest_trim.options if link.option.hex_code is not None),
+            None
+        )
+        return color_link.option_id if color_link else None

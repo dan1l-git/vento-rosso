@@ -9,7 +9,7 @@ from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinked
 from flask_pydantic import validate
 from schemas.car_schemas import (
     CreateCarRequest, UpdateCarRequest, CreateTrimRequest,
-    LinkOptionToTrimRequest, CreateCarImageRequest,
+    LinkOptionToTrimRequest, CreateCarImageRequest, UpdateCarImageRequest,
 )
 
 from dependency_injector.wiring import inject, Provide
@@ -185,3 +185,27 @@ def get_car_image(image_id, car_service: CarService = Provide[Container.car_serv
     if image is None:
         return jsonify({"error": "Image not found"}), 404
     return Response(image.image_data, mimetype=image.mime_type)
+
+
+# Admin-only — reassign an already-uploaded photo to a different trim/color,
+# or clear it back to "all trims" / "no color". Previously the only way to
+# fix a mistagged photo was delete + re-upload.
+@cars_bp.route('/images/<int:image_id>', methods=['PATCH'])
+@admin_required()
+@validate(body=UpdateCarImageRequest)
+@inject
+def update_car_image(image_id, body: UpdateCarImageRequest, car_service: CarService = Provide[Container.car_service]):
+    updated = car_service.update_car_image(image_id, body.trim_id, body.option_id)
+    if updated is None:
+        return jsonify({"error": "Image not found"}), 404
+    return jsonify({"message": "Image updated"}), 200
+
+
+@cars_bp.route('/images/<int:image_id>', methods=['DELETE'])
+@admin_required()
+@inject
+def delete_car_image(image_id, car_service: CarService = Provide[Container.car_service]):
+    deleted = car_service.delete_car_image(image_id)
+    if not deleted:
+        return jsonify({"error": "Image not found"}), 404
+    return jsonify({"message": "Image deleted"}), 200
