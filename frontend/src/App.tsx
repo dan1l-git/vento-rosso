@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { Home } from './pages/Home';
 import { Configurator } from './pages/Configurator';
 import { Checkout } from './pages/Checkout';
 import { Cabinet } from './pages/Cabinet';
@@ -19,8 +20,8 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Layout />}>
-            <Route index element={<h1 className="text-3xl font-bold">Welcome to Vento Rosso</h1>} />
-            <Route path="configurator" element={<Configurator />} />
+            <Route index element={<Home />} />
+            <Route path="configurator/:carId?" element={<Configurator />} />
             <Route path="auth" element={<Auth />} />
 
             {/* Захищені роути */}

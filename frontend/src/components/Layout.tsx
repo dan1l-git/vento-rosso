@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
+import { Footer } from './Footer';
 
 export const Layout = () => {
   const { user, logout } = useContext(AuthContext); // Прибрали role з деструктуризації
@@ -39,9 +40,6 @@ export const Layout = () => {
             ) : (
               /* Меню для КЛІЄНТА або ГОСТЯ */
               <>
-                <Link to="/configurator" className="hover:text-red-500 transition-colors">
-                  Configurator
-                </Link>
                 {user && (
                   <Link to="/cabinet" className="hover:text-red-500 transition-colors">
                     My Garage
@@ -73,6 +71,8 @@ export const Layout = () => {
       <main className="flex-1 container mx-auto p-4">
         <Outlet />
       </main>
+
+      <Footer />
     </div>
   );
 };

@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../utils/apiFetch';
 
 type Tab = 'model' | 'trim' | 'paint' | 'options';
-
-const CAR_ID = 1;
 
 interface CarOption {
   id: number;
@@ -41,6 +39,11 @@ interface PricingData {
 
 export const Configurator = () => {
   const navigate = useNavigate();
+  // The home page catalog links to /configurator/:carId; bare /configurator
+  // (no param) still works — Checkout redirects there when its config state
+  // is missing.
+  const { carId } = useParams<{ carId: string }>();
+  const CAR_ID = carId ? Number(carId) : 1;
   const [activeTab, setActiveTab] = useState<Tab>('model');
 
   const [car, setCar] = useState<CarDetails | null>(null);
@@ -94,8 +97,7 @@ export const Configurator = () => {
     };
 
     loadCar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [CAR_ID]);
 
   const currentTrim = car?.trims.find((t) => t.id === selections.trim_id) ?? null;
   const paintOptions = currentTrim?.options.filter((o) => o.hex_code) ?? [];
