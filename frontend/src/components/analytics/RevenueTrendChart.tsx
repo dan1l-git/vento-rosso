@@ -12,10 +12,11 @@ interface ChartRow {
   forecast: number | null;
 }
 
-// Прогноз — лише одна точка (SMA(3) дає оцінку на 1 наступний місяць, не на
-// 3 — "3" в назві методу це вікно усереднення, не горизонт прогнозу).
-// Стикуємо пунктирну лінію з суцільною: останній фактичний місяць дублюється
-// в forecast-серію тим самим значенням, інакше між лініями був би розрив.
+// Forecast is a single point only (SMA(3) estimates 1 month ahead, not 3 —
+// the "3" in the method name is the averaging window, not the forecast
+// horizon). We stitch the dashed line to the solid one by duplicating the
+// last actual month into the forecast series with the same value, otherwise
+// there'd be a gap between the two lines.
 const buildChartData = (data: RevenuePoint[], forecast?: ForecastPoint | null): ChartRow[] => {
   const rows: ChartRow[] = data.map((d) => ({ month: d.month, revenue: d.revenue, forecast: null }));
 

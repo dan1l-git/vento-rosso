@@ -12,20 +12,20 @@ interface Props {
   dark?: boolean;
 }
 
-// Grid-математика (grid-cols-4, grid-flow-row-dense): нічого не розширено —
-// усі col-span-2 row-span-1 (чиста сітка 2x2). Щось розширено: сама картка —
-// col-span-2 row-span-2 (2x2-блок), решта — col-span-1 row-span-1 (щільно
-// пакуються в лишок простору поруч завдяки dense-режиму).
+// Grid math (grid-cols-4, grid-flow-row-dense): nothing expanded — all tiles
+// are col-span-2 row-span-1 (a clean 2x2 grid). Something expanded — that
+// tile becomes col-span-2 row-span-2 (a 2x2 block), the rest shrink to
+// col-span-1 row-span-1 (dense mode packs them tightly into the remaining space).
 const gridSpan = (isExpanded: boolean, isAnyExpanded: boolean) => {
   if (isExpanded) return 'col-span-4 sm:col-span-2 row-span-2';
   if (isAnyExpanded) return 'col-span-2 sm:col-span-1 row-span-1';
   return 'col-span-4 sm:col-span-2 row-span-1';
 };
 
-export const KpiCard = ({ title, isExpanded, isAnyExpanded, expandable, onClick, compactContent, expandedContent, dark }: Props) => {
-  // "Чиста" сітка — нічого ніде не розгорнуто. Тільки тут центруємо текст і
-  // даємо йому бути більшим; щойно щось розгортається (сама картка чи сусідня),
-  // повертаємось до звичного top-left компонування.
+export const BentoTile = ({ title, isExpanded, isAnyExpanded, expandable, onClick, compactContent, expandedContent, dark }: Props) => {
+  // "Clean" grid — nothing expanded anywhere. Only here do we center the text
+  // and let it be larger; as soon as anything expands (this tile or a
+  // neighbor), we fall back to the usual top-left layout.
   const isDefaultGrid = !isAnyExpanded;
 
   return (
@@ -39,9 +39,9 @@ export const KpiCard = ({ title, isExpanded, isAnyExpanded, expandable, onClick,
     >
       <AnimatePresence mode="wait">
         {isDefaultGrid ? (
-          // Заголовок і значення — разом в одному блоці, що центрується і по
-          // горизонталі, і по вертикалі всередині тайла (а не заголовок
-          // окремо зверху + центрування лише того, що під ним).
+          // Title and value live together in one block that's centered both
+          // horizontally and vertically within the tile (not a separate
+          // title above with only the content below it centered).
           <motion.div
             key="centered"
             initial={{ opacity: 0 }}

@@ -62,11 +62,12 @@ export const RevenueVsTargetGauge = ({ target, actual, percent_of_target, status
 
   return (
     <div className="flex flex-col items-center h-full w-full">
-      {/* flex-1 — гейдж займає весь доступний простір картки, а не фіксовані
-          пікселі; cy="85%" (не 100%) лишає повітря під дугою, щоб текст
-          знизу не "заходив" на заокруглені кінці бару. min-h у "large"-режимі
-          дає ResponsiveContainer більше висоти для розрахунку радіуса — для
-          півкола ширина дуги ≈ 2×радіус, тож більше висоти = ширша дуга. */}
+      {/* flex-1 — the gauge fills all space the card gives it, not fixed
+          pixels; cy="85%" (not 100%) leaves room below the arc so the text
+          underneath doesn't overlap the bar's rounded caps. min-h in "large"
+          mode gives ResponsiveContainer more height to compute the radius
+          from — for a semicircle, arc width ≈ 2×radius, so more height
+          means a wider arc. */}
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           <RadialBarChart

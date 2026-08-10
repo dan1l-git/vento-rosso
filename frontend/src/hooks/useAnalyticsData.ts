@@ -39,8 +39,8 @@ interface AnalyticsUpdatePayload {
   latest_point: RevenuePoint;
 }
 
-// REST — початкове повне завантаження; Socket.io ('analytics_update') — лише
-// дельта при завершенні замовлення, домерджується в локальний стан без рефетчу.
+// REST — initial full load; Socket.io ('analytics_update') — delta only,
+// sent when an order completes, merged into local state without a refetch.
 export function useAnalyticsData() {
   const [financials, setFinancials] = useState<FinancialsSummary | null>(null);
   const [cohort, setCohort] = useState<CohortSummary | null>(null);

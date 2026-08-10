@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAnalyticsData } from '../hooks/useAnalyticsData';
-import { BentoGrid, type BentoCardConfig } from '../components/analytics/BentoGrid';
+import { BentoGrid, type BentoCardConfig } from '../components/bento/BentoGrid';
 import { RevenueTrendChart } from '../components/analytics/RevenueTrendChart';
 import { RevenueVsTargetGauge } from '../components/analytics/RevenueVsTargetGauge';
 
