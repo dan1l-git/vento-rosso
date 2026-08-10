@@ -25,7 +25,6 @@ def get_analytics_summary():
         }
     }), 200
 
-
 @analytics_bp.route('/api/analytics/forecast', methods=['GET'])
 def get_sales_forecast():
     """
@@ -37,7 +36,6 @@ def get_sales_forecast():
         "status": "success",
         "data": forecast_data
     }), 200
-
 
 @analytics_bp.route('/api/analytics/revenue-timeseries', methods=['GET'])
 def get_revenue_timeseries():
@@ -57,7 +55,6 @@ def get_revenue_timeseries():
         "data": data
     }), 200
 
-
 @analytics_bp.route('/api/analytics/target', methods=['PATCH'])
 @admin_required()
 @validate(body=UpdateTargetRequest)
@@ -70,7 +67,6 @@ def update_target(body: UpdateTargetRequest):
         "status": "success",
         "data": data
     }), 200
-
 
 @analytics_bp.route('/api/analytics/revenue-vs-target', methods=['GET'])
 def get_revenue_vs_target():
@@ -89,3 +85,7 @@ def get_revenue_vs_target():
         "status": "success",
         "data": data
     }), 200
+
+@analytics_bp.route('/api/analytics/public-stats', methods=['GET'])
+def get_public_stats():
+    return jsonify({"status": "success", "data": AnalyticsService.get_public_stats()}), 200

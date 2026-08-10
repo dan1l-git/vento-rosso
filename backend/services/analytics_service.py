@@ -211,3 +211,13 @@ class AnalyticsService:
             "period": current_period.strftime('%Y-%m'),
             "status": status
         }
+
+    @staticmethod
+    def get_public_stats() -> dict:
+        query = text("""
+                     SELECT COUNT(*) AS cars_sold, COUNT(DISTINCT user_id) AS happy_owners
+                     FROM orders
+                     WHERE status = 'COMPLETED'
+                     """)
+        row = db.session.execute(query).mappings().first()
+        return {"cars_sold": int(row['cars_sold']), "happy_owners": int(row['happy_owners'])}
