@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../utils/apiFetch';
 
@@ -51,6 +51,63 @@ interface PendingUpload {
   optionId: string;
 }
 
+const rgbToHex = (r: number, g: number, b: number) =>
+  '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+
+// Lets the admin click anywhere on the uploaded swatch photo to sample the
+// exact paint color instead of eyeballing it on a color wheel — a car
+// dealership admin usually has no idea what hex code a color is, but can
+// point at a photo of it. Uses canvas pixel data so it works in every
+// browser (unlike the native color input's eyedropper, which only Chrome/
+// Edge support).
+const SwatchColorPicker = ({ file, onPick }: { file: File; onPick: (hex: string) => void }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [imgUrl, setImgUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setImgUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!imgUrl || !canvas || !ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      const maxWidth = 240;
+      const scale = Math.min(1, maxWidth / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = imgUrl;
+  }, [imgUrl]);
+
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.round((e.clientX - rect.left) * (canvas.width / rect.width));
+    const y = Math.round((e.clientY - rect.top) * (canvas.height / rect.height));
+    const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+    onPick(rgbToHex(r, g, b));
+  };
+
+  if (!imgUrl) return null;
+
+  return (
+    <div>
+      <label className="block text-xs text-gray-500 mb-1">Click the photo to sample the color</label>
+      <canvas ref={canvasRef} onClick={handleClick} className="rounded-md border border-gray-300 cursor-crosshair block" />
+    </div>
+  );
+};
+
 // Невеличка форма створення нової опції "на льоту" — своя, бо для кожної
 // комплектації вона повинна мати незалежний стан полів вводу.
 const NewOptionForm = ({
@@ -88,39 +145,43 @@ const NewOptionForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-2 p-3 bg-white rounded-lg border border-dashed border-gray-300">
-      <div>
-        <label className="block text-xs text-gray-500 mb-1">New option name</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Racing Yellow"
-               className="p-2 text-sm border border-gray-300 rounded-md w-40" />
-      </div>
-      <div>
-        <label className="block text-xs text-gray-500 mb-1">Category</label>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="p-2 text-sm border border-gray-300 rounded-md">
-          <option value="">Select...</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="block text-xs text-gray-500 mb-1">Price</label>
-        <input type="number" value={basePrice} onChange={(e) => setBasePrice(e.target.value)}
-               className="p-2 text-sm border border-gray-300 rounded-md w-24" />
-      </div>
-      {isColorCategory && (
+    <form onSubmit={handleSubmit} className="p-3 bg-white rounded-lg border border-dashed border-gray-300 space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Color</label>
-          <input type="color" required value={hexCode} onChange={(e) => setHexCode(e.target.value)}
-                 className="h-9 w-14 p-1 border border-gray-300 rounded-md cursor-pointer" />
+          <label className="block text-xs text-gray-500 mb-1">New option name</label>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Racing Yellow"
+                 className="p-2 text-sm border border-gray-300 rounded-md w-40" />
         </div>
-      )}
-      <div>
-        <label className="block text-xs text-gray-500 mb-1">Swatch (optional)</label>
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Category</label>
+          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="p-2 text-sm border border-gray-300 rounded-md">
+            <option value="">Select...</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Price</label>
+          <input type="number" value={basePrice} onChange={(e) => setBasePrice(e.target.value)}
+                 className="p-2 text-sm border border-gray-300 rounded-md w-24" />
+        </div>
+        {isColorCategory && (
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Color</label>
+            <input type="color" required value={hexCode} onChange={(e) => setHexCode(e.target.value)}
+                   className="h-9 w-14 p-1 border border-gray-300 rounded-md cursor-pointer" />
+          </div>
+        )}
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">{isColorCategory ? 'Swatch photo' : 'Swatch (optional)'}</label>
+          <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
+        </div>
+        <button type="submit" disabled={submitting || !name || !categoryId}
+                className="bg-zinc-900 hover:bg-zinc-700 text-white text-sm font-bold px-4 py-2 rounded-md disabled:bg-gray-300">
+          {submitting ? 'Adding...' : 'Create & Link'}
+        </button>
       </div>
-      <button type="submit" disabled={submitting || !name || !categoryId}
-              className="bg-zinc-900 hover:bg-zinc-700 text-white text-sm font-bold px-4 py-2 rounded-md disabled:bg-gray-300">
-        {submitting ? 'Adding...' : 'Create & Link'}
-      </button>
+
+      {isColorCategory && file && <SwatchColorPicker file={file} onPick={setHexCode} />}
     </form>
   );
 };
@@ -155,6 +216,8 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
   // Photos
   const [images, setImages] = useState<ImageInfo[]>([]);
   const [pending, setPending] = useState<PendingUpload[]>([]);
+  const [editingImageId, setEditingImageId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<{ trimId: string; optionId: string }>({ trimId: '', optionId: '' });
 
   // Завантаження існуючого авто в режимі редагування — вкладки одразу
   // всі доступні, на відміну від create, де вони розблоковуються послідовно.
@@ -368,6 +431,33 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
     }
   };
 
+  const startEditImage = (img: ImageInfo) => {
+    setEditingImageId(img.id);
+    setEditDraft({ trimId: img.trim_id !== null ? String(img.trim_id) : '', optionId: img.option_id !== null ? String(img.option_id) : '' });
+  };
+
+  const saveImageEdit = async (imageId: number) => {
+    const trim_id = editDraft.trimId ? Number(editDraft.trimId) : null;
+    const option_id = editDraft.optionId ? Number(editDraft.optionId) : null;
+    const res = await apiFetch(`/api/cars/images/${imageId}`, { method: 'PATCH', body: { trim_id, option_id } });
+    if (res.ok) {
+      setImages((prev) => prev.map((img) => (img.id === imageId ? { ...img, trim_id, option_id } : img)));
+      setEditingImageId(null);
+    } else {
+      alert('Failed to update image');
+    }
+  };
+
+  const deleteImage = async (imageId: number) => {
+    if (!window.confirm('Delete this photo? This cannot be undone.')) return;
+    const res = await apiFetch(`/api/cars/images/${imageId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setImages((prev) => prev.filter((img) => img.id !== imageId));
+    } else {
+      alert('Failed to delete image');
+    }
+  };
+
   const trimName_ = (trimId: number | null) => trimId === null ? 'All trims' : trims.find((t) => t.id === trimId)?.name ?? `Trim #${trimId}`;
   const optionName = (optionId: number | null) => optionId === null ? 'No color' : catalogOptions.find((o) => o.id === optionId)?.name ?? `Option #${optionId}`;
 
@@ -575,9 +665,43 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
               {images.map((img) => (
                 <div key={img.id} className="border border-gray-200 rounded-lg overflow-hidden">
                   <img src={`/api/cars/images/${img.id}`} alt={img.angle} className="w-full aspect-video object-cover" />
-                  <div className="p-2 text-xs text-gray-500">
+                  <div className="p-2 text-xs text-gray-500 space-y-1.5">
                     <div className="font-semibold text-gray-700">{img.angle}</div>
-                    <div>{trimName_(img.trim_id)} · {optionName(img.option_id)}</div>
+
+                    {editingImageId === img.id ? (
+                      <>
+                        <select value={editDraft.trimId} onChange={(e) => setEditDraft((d) => ({ ...d, trimId: e.target.value }))}
+                                className="w-full p-1.5 text-xs border border-gray-300 rounded-md">
+                          <option value="">All trims</option>
+                          {trims.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                        <select value={editDraft.optionId} onChange={(e) => setEditDraft((d) => ({ ...d, optionId: e.target.value }))}
+                                className="w-full p-1.5 text-xs border border-gray-300 rounded-md">
+                          <option value="">No color</option>
+                          {carColorOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                        </select>
+                        <div className="flex gap-2 pt-0.5">
+                          <button onClick={() => saveImageEdit(img.id)} className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-1 rounded">
+                            Save
+                          </button>
+                          <button onClick={() => setEditingImageId(null)} className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-1 rounded">
+                            Cancel
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>{trimName_(img.trim_id)} · {optionName(img.option_id)}</div>
+                        <div className="flex gap-3 pt-0.5">
+                          <button onClick={() => startEditImage(img)} className="font-semibold text-gray-600 hover:text-red-600">
+                            Edit
+                          </button>
+                          <button onClick={() => deleteImage(img.id)} className="font-semibold text-gray-600 hover:text-red-600">
+                            Delete
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
