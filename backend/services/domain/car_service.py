@@ -44,10 +44,16 @@ class CarService:
 
     def get_active_cars(self):
         cars = self.car_repository.get_active_cars()
-        return [
-            {"id": c.id, "brand": c.brand, "model_name": c.model_name, "base_price": float(c.base_price)}
-            for c in cars
-        ]
+        result = []
+        for c in cars:
+            cover = self.car_image_repository.get_cover_for_car(c.id)
+            result.append({
+                "id": c.id, "brand": c.brand, "model_name": c.model_name,
+                "base_price": float(c.base_price), "description": c.description,
+                "cover_image_id": cover.id if cover else None,
+                "engine": self._get_default_engine(c.trims),
+            })
+        return result
 
     def get_car_details(self, car_id):
         car = self.car_repository.get_car_with_trims(car_id, active_only=True)
@@ -139,3 +145,15 @@ class CarService:
 
     def get_car_image(self, image_id):
         return self.car_image_repository.get_by_id(image_id)
+
+    @staticmethod
+    def _get_default_engine(trims):
+        if not trims:
+            return None
+        cheapest_trim = min(trims, key=lambda t: t.additional_cost)
+        engine_link = next(
+            (link for link in cheapest_trim.options
+             if link.is_default and link.option.category.name == "Engine"),
+            None
+        )
+        return engine_link.option.name if engine_link else None
