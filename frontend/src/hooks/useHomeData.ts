@@ -7,7 +7,7 @@ export interface CatalogCar {
   model_name: string;
   base_price: number;
   description: string | null;
-  cover_image_id: number | null;
+  image_ids: number[];
   engine: string | null;
 }
 

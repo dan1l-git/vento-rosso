@@ -7,16 +7,64 @@ interface Props {
   cars: CatalogCar[];
 }
 
-const carImageUrl = (car: CatalogCar) => (car.cover_image_id ? `/api/cars/images/${car.cover_image_id}` : null);
+const CarPhoto = ({ car, imageId, className }: { car: CatalogCar; imageId: number | null; className: string }) => (
+  <div className={`rounded-lg overflow-hidden bg-gray-200 ${className}`}>
+    {imageId ? (
+      <img src={`/api/cars/images/${imageId}`} alt={`${car.brand} ${car.model_name}`} className="w-full h-full object-cover" />
+    ) : (
+      <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium">No photo yet</div>
+    )}
+  </div>
+);
 
-const CarPhoto = ({ car, className }: { car: CatalogCar; className: string }) => {
-  const src = carImageUrl(car);
+// Owns its own index so it resets to the first photo every time the tile is
+// expanded (expandedContent only mounts while isExpanded is true).
+const CarPhotoCarousel = ({ car, className }: { car: CatalogCar; className: string }) => {
+  const [index, setIndex] = useState(0);
+  const images = car.image_ids;
+
+  if (images.length === 0) {
+    return <CarPhoto car={car} imageId={null} className={className} />;
+  }
+
+  const goPrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIndex((i) => (i - 1 + images.length) % images.length);
+  };
+  const goNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIndex((i) => (i + 1) % images.length);
+  };
+
   return (
-    <div className={`rounded-lg overflow-hidden bg-gray-200 ${className}`}>
-      {src ? (
-        <img src={src} alt={`${car.brand} ${car.model_name}`} className="w-full h-full object-cover" />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium">No photo yet</div>
+    <div className={`relative rounded-lg overflow-hidden bg-gray-200 ${className}`}>
+      <img
+        src={`/api/cars/images/${images[index]}`}
+        alt={`${car.brand} ${car.model_name}`}
+        className="w-full h-full object-cover"
+      />
+      {images.length > 1 && (
+        <>
+          <button
+            onClick={goPrev}
+            aria-label="Previous photo"
+            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition-colors"
+          >
+            ‹
+          </button>
+          <button
+            onClick={goNext}
+            aria-label="Next photo"
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition-colors"
+          >
+            ›
+          </button>
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+            {images.map((id, i) => (
+              <span key={id} className={`w-1.5 h-1.5 rounded-full ${i === index ? 'bg-white' : 'bg-white/40'}`} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -44,7 +92,7 @@ export const CarCatalogGrid = ({ cars }: Props) => {
     expandable: true,
     compactContent: (isAnyExpanded) => (
       <div className="w-full flex flex-col items-center">
-        <CarPhoto car={car} className="w-full h-32 mb-2" />
+        <CarPhoto car={car} imageId={car.image_ids[0] ?? null} className="w-full h-32 mb-2" />
         <div className={`font-bold text-zinc-900 ${isAnyExpanded ? 'text-sm' : 'text-lg'}`}>
           From ${car.base_price.toLocaleString()}
         </div>
@@ -57,7 +105,7 @@ export const CarCatalogGrid = ({ cars }: Props) => {
       // tile is shorter than the content — only the details fall below the
       // fold.
       <div className="h-full w-full flex flex-col overflow-y-auto">
-        <CarPhoto car={car} className="w-full aspect-video shrink-0 mb-3" />
+        <CarPhotoCarousel car={car} className="w-full aspect-video shrink-0 mb-3" />
 
         {car.description && <p className="text-gray-600 text-sm mb-2">{car.description}</p>}
         {car.engine && (
