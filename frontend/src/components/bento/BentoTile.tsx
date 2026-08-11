@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
+import { RedWindOverlay } from '../RedWindOverlay';
 
 interface Props {
   title: string;
@@ -33,10 +34,12 @@ export const BentoTile = ({ title, isExpanded, isAnyExpanded, expandable, onClic
       layout
       transition={{ duration: 0.5, ease: 'easeInOut' }}
       onClick={expandable ? onClick : undefined}
-      className={`rounded-xl shadow-sm border p-6 flex flex-col overflow-hidden ${gridSpan(isExpanded, isAnyExpanded)} ${
+      className={`group relative rounded-xl shadow-sm border p-6 flex flex-col overflow-hidden ${gridSpan(isExpanded, isAnyExpanded)} ${
         dark ? 'bg-zinc-900 text-white border-zinc-800' : 'bg-gray-50 border-gray-200'
       } ${expandable ? 'cursor-pointer hover:border-red-400' : ''} transition-colors`}
     >
+      {/* Wind glow only while collapsed — an expanded tile shows a chart, not the tint */}
+      {dark && !isExpanded && <RedWindOverlay />}
       <AnimatePresence mode="wait">
         {isDefaultGrid ? (
           // Title and value live together in one block that's centered both
@@ -48,7 +51,7 @@ export const BentoTile = ({ title, isExpanded, isAnyExpanded, expandable, onClic
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="flex-1 min-h-0 w-full flex flex-col items-center justify-center text-center"
+            className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center text-center"
           >
             <h3 className={`font-medium shrink-0 text-sm mb-2 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{title}</h3>
             <div className="w-full flex-1 min-h-0 flex items-center justify-center">
@@ -62,7 +65,7 @@ export const BentoTile = ({ title, isExpanded, isAnyExpanded, expandable, onClic
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="flex-1 min-h-0 w-full flex flex-col"
+            className="relative z-10 flex-1 min-h-0 w-full flex flex-col"
           >
             <h3 className={`font-medium shrink-0 ${dark ? 'text-gray-400' : 'text-gray-500'} ${isExpanded ? 'mb-1' : 'text-xs mb-1'}`}>
               {title}

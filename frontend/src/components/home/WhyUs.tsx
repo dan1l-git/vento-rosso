@@ -1,4 +1,4 @@
-import { RedWindOverlay } from './RedWindOverlay';
+import { RedWindOverlay } from '../RedWindOverlay';
 
 interface Props {
   carsSold: number | null;

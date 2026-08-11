@@ -1,4 +1,4 @@
-import { RedWindOverlay } from './RedWindOverlay';
+import { RedWindOverlay } from '../RedWindOverlay';
 
 const scrollToCatalog = () => {
   document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });

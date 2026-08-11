@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiFetch } from '../utils/apiFetch';
+import { RedWindOverlay } from '../components/RedWindOverlay';
 
 // Типізація даних про ціну з нашого бекенду
 interface PricingBreakdown {
@@ -201,47 +202,50 @@ export const Checkout = () => {
       </div>
 
       {/* Права колонка: Деталі замовлення (Order Summary) */}
-      <div className="bg-[linear-gradient(160deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white p-8 rounded-xl shadow-sm">
-        <h2 className="text-2xl font-bold mb-6 border-b border-zinc-700 pb-4">Order Summary</h2>
+      <div className="group relative overflow-hidden bg-[linear-gradient(160deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white p-8 rounded-xl shadow-sm">
+        <RedWindOverlay />
+        <div className="relative z-10">
+          <h2 className="text-2xl font-bold mb-6 border-b border-zinc-700 pb-4">Order Summary</h2>
 
-        {isLoadingPrice ? (
-          <div className="animate-pulse space-y-4">
-            <div className="h-4 bg-zinc-700 rounded w-3/4"></div>
-            <div className="h-4 bg-zinc-700 rounded w-1/2"></div>
-            <div className="h-4 bg-zinc-700 rounded w-full"></div>
-          </div>
-        ) : pricing ? (
-          <div className="space-y-6">
-
-            <div className="flex justify-between items-center text-lg">
-              <span className="text-zinc-400">{orderPayload.car_label}</span>
-              <span className="font-semibold">${pricing.base_price.toLocaleString()}</span>
+          {isLoadingPrice ? (
+            <div className="animate-pulse space-y-4">
+              <div className="h-4 bg-zinc-700 rounded w-3/4"></div>
+              <div className="h-4 bg-zinc-700 rounded w-1/2"></div>
+              <div className="h-4 bg-zinc-700 rounded w-full"></div>
             </div>
+          ) : pricing ? (
+            <div className="space-y-6">
 
-            <div className="flex justify-between items-center text-lg">
-              <span className="text-zinc-400">{orderPayload.trim_label}</span>
-              <span className="font-semibold">+${pricing.trim_cost.toLocaleString()}</span>
+              <div className="flex justify-between items-center text-lg">
+                <span className="text-zinc-400">{orderPayload.car_label}</span>
+                <span className="font-semibold">${pricing.base_price.toLocaleString()}</span>
+              </div>
+
+              <div className="flex justify-between items-center text-lg">
+                <span className="text-zinc-400">{orderPayload.trim_label}</span>
+                <span className="font-semibold">+${pricing.trim_cost.toLocaleString()}</span>
+              </div>
+
+              <div className="border-t border-zinc-700 pt-4">
+                <h4 className="text-sm uppercase tracking-wider text-zinc-500 mb-3">Configured Options</h4>
+                {pricing.options_breakdown.map(opt => (
+                  <div key={opt.id} className="flex justify-between items-center mb-2 text-sm">
+                    <span className="text-zinc-300">• {opt.name}</span>
+                    <span>{opt.price > 0 ? `+$${opt.price.toLocaleString()}` : 'Included'}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-zinc-700 pt-6 mt-6 flex justify-between items-center">
+                <span className="text-xl text-zinc-400">Total Price</span>
+                <span className="text-4xl font-bold text-red-500">${pricing.total_price.toLocaleString()}</span>
+              </div>
+
             </div>
-
-            <div className="border-t border-zinc-700 pt-4">
-              <h4 className="text-sm uppercase tracking-wider text-zinc-500 mb-3">Configured Options</h4>
-              {pricing.options_breakdown.map(opt => (
-                <div key={opt.id} className="flex justify-between items-center mb-2 text-sm">
-                  <span className="text-zinc-300">• {opt.name}</span>
-                  <span>{opt.price > 0 ? `+$${opt.price.toLocaleString()}` : 'Included'}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="border-t border-zinc-700 pt-6 mt-6 flex justify-between items-center">
-              <span className="text-xl text-zinc-400">Total Price</span>
-              <span className="text-4xl font-bold text-red-500">${pricing.total_price.toLocaleString()}</span>
-            </div>
-
-          </div>
-        ) : (
-          <p className="text-red-400">Error loading price breakdown. Please return to configurator.</p>
-        )}
+          ) : (
+            <p className="text-red-400">Error loading price breakdown. Please return to configurator.</p>
+          )}
+        </div>
       </div>
 
       </div>

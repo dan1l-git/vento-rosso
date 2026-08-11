@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../utils/apiFetch';
+import { RedWindOverlay } from '../components/RedWindOverlay';
 
 type Tab = 'model' | 'trim' | 'paint' | 'options';
 
@@ -413,25 +414,28 @@ export const Configurator = () => {
         </div>
 
         {/* Підсумок */}
-        <div className="p-6 bg-[linear-gradient(100deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white mt-auto border-t border-zinc-800">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-gray-400">Total Price:</span>
-            <span className="text-2xl font-bold">
-              {pricing ? `$${pricing.total_price.toLocaleString()}` : 'Calculating...'}
-            </span>
-          </div>
+        <div className="group relative overflow-hidden p-6 bg-[linear-gradient(100deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white mt-auto border-t border-zinc-800">
+          <RedWindOverlay />
+          <div className="relative z-10">
+            <div className="flex justify-between items-center mb-4">
+              <span className="text-gray-400">Total Price:</span>
+              <span className="text-2xl font-bold">
+                {pricing ? `$${pricing.total_price.toLocaleString()}` : 'Calculating...'}
+              </span>
+            </div>
 
-          <button
-            onClick={handleProceedToCheckout}
-            disabled={validationErrors.length > 0 || isValidating}
-            className={`w-full font-bold py-3 rounded-lg transition-colors ${
-              validationErrors.length > 0
-                ? 'bg-zinc-700 text-zinc-500 cursor-not-allowed'
-                : 'bg-red-600 hover:bg-red-700 text-white'
-            }`}
-          >
-            {validationErrors.length > 0 ? 'Resolve Conflicts to Continue' : 'Proceed to Checkout'}
-          </button>
+            <button
+              onClick={handleProceedToCheckout}
+              disabled={validationErrors.length > 0 || isValidating}
+              className={`w-full font-bold py-3 rounded-lg transition-colors ${
+                validationErrors.length > 0
+                  ? 'bg-zinc-700 text-zinc-500 cursor-not-allowed'
+                  : 'bg-red-600 hover:bg-red-700 text-white'
+              }`}
+            >
+              {validationErrors.length > 0 ? 'Resolve Conflicts to Continue' : 'Proceed to Checkout'}
+            </button>
+          </div>
         </div>
 
       </div>
