@@ -182,3 +182,13 @@ def delete_user(user_id, user_service: UserService = Provide[Container.user_serv
         return jsonify({"error": "User not found"}), 404
     except RepositoryError as e:
         return jsonify({"error": "Could not delete user — it may have existing orders", "details": str(e)}), 400
+
+@users_bp.route('/me', methods=['GET'])
+@jwt_required()
+@inject
+def get_my_profile(user_service: UserService = Provide[Container.user_service]):
+    current_user_id = get_jwt_identity()
+    try:
+        return jsonify(user_service.get_profile(current_user_id)), 200
+    except UserNotFoundError as e:
+        return jsonify({"error": str(e)}), 404

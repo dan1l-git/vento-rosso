@@ -70,6 +70,13 @@ class UserService:
         return {"id": user.id, "email": user.email, "first_name": user.first_name,
                 "last_name": user.last_name, "phone": user.phone}
 
+    def get_profile(self, user_id):
+        user = self.user_repository.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError(f"User not found: {user_id}")
+        return {"id": user.id, "email": user.email, "first_name": user.first_name,
+                "last_name": user.last_name, "phone": user.phone}
+
     def update_user(self, user_id, **fields):
         user = self.user_repository.get_by_id(user_id)
         if user is None:

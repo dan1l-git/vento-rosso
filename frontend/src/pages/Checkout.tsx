@@ -47,6 +47,30 @@ export const Checkout = () => {
     }
   }, [orderPayload, navigate]);
 
+  // Checkout сидить за ProtectedRoute, тому користувач тут точно залогінений —
+  // підтягуємо його власний профіль і префілимо форму тим, що є в БД. Полів,
+  // яких нема (null), лишаємо порожніми — клієнт заповнює їх сам.
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await apiFetch('/api/users/me');
+        if (response.ok) {
+          const data = await response.json();
+          setFormData((prev) => ({
+            ...prev,
+            first_name: data.first_name ?? '',
+            last_name: data.last_name ?? '',
+            email: data.email ?? '',
+            phone: data.phone ?? '',
+          }));
+        }
+      } catch (error) {
+        console.error('Failed to load profile for checkout prefill', error);
+      }
+    };
+    loadProfile();
+  }, []);
+
   // Завантаження розбивки ціни з бекенду при відкритті сторінки
   useEffect(() => {
     if (!orderPayload) return;
@@ -131,6 +155,10 @@ export const Checkout = () => {
       {/* Ліва колонка: Форма клієнта */}
       <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200">
         <h2 className="text-2xl font-bold mb-6 border-b pb-4">Customer Information</h2>
+
+        <div className="mb-6 p-3 bg-blue-50 border border-blue-200 text-blue-800 text-sm rounded-lg">
+          Дані для замовлення заповнені автоматично, будь ласка перевірте правильність.
+        </div>
 
         <form onSubmit={handleSubmitOrder} className="space-y-6">
           <div className="grid grid-cols-2 gap-4">

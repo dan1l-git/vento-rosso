@@ -65,29 +65,27 @@ class CarService:
         if not car:
             raise CarNotFoundError(f"Car not found or inactive: {car_id}")
 
+        images = self.car_image_repository.get_by_car(car_id)
         return {
             "id": car.id, "brand": car.brand, "model_name": car.model_name,
             "description": car.description, "base_price": float(car.base_price),
-            "trims": self._serialize_trims(car.trims)
+            "trims": self._serialize_trims(car.trims),
+            "images": self._serialize_images(images),
         }
 
     def get_car_details_admin(self, car_id):
         """Same as get_car_details, but ignores the is_active filter (drafts included)
-        and adds is_active + the photo gallery — used by the edit window."""
+        and adds is_active — used by the edit window."""
         car = self.car_repository.get_car_with_trims(car_id, active_only=False)
         if not car:
             raise CarNotFoundError(f"Car not found: {car_id}")
 
         images = self.car_image_repository.get_by_car(car_id)
-        images_data = [
-            {"id": img.id, "angle": img.angle.value, "trim_id": img.trim_id, "option_id": img.option_id}
-            for img in images
-        ]
-
         return {
             "id": car.id, "brand": car.brand, "model_name": car.model_name,
             "description": car.description, "base_price": float(car.base_price), "is_active": car.is_active,
-            "trims": self._serialize_trims(car.trims), "images": images_data
+            "trims": self._serialize_trims(car.trims),
+            "images": self._serialize_images(images),
         }
 
     def _serialize_trims(self, trims):
@@ -220,3 +218,10 @@ class CarService:
             None
         )
         return color_link.option_id if color_link else None
+
+    @staticmethod
+    def _serialize_images(images):
+        return [
+            {"id": img.id, "angle": img.angle.value, "trim_id": img.trim_id, "option_id": img.option_id}
+            for img in images
+        ]

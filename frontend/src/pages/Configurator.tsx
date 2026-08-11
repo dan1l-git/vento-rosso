@@ -21,13 +21,67 @@ interface CarTrim {
   options: CarOption[];
 }
 
+interface CarImageInfo {
+  id: number;
+  angle: string;
+  trim_id: number | null;
+  option_id: number | null;
+}
+
 interface CarDetails {
   id: number;
   brand: string;
   model_name: string;
   base_price: number;
   trims: CarTrim[];
+  images: CarImageInfo[];
 }
+
+// Prev/next carousel over the photos matching the current trim+color
+// selection. Remounted (via `key`) whenever that selection changes, so it
+// always starts back at the first photo instead of an index that might be
+// out of range for the new set.
+const PhotoCarousel = ({ images, alt }: { images: number[]; alt: string }) => {
+  const [index, setIndex] = useState(0);
+
+  const goPrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIndex((i) => (i - 1 + images.length) % images.length);
+  };
+  const goNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIndex((i) => (i + 1) % images.length);
+  };
+
+  return (
+    <div className="relative w-full h-full">
+      <img src={`/api/cars/images/${images[index]}`} alt={alt} className="w-full h-full object-cover" />
+      {images.length > 1 && (
+        <>
+          <button
+            onClick={goPrev}
+            aria-label="Previous photo"
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center text-xl transition-colors"
+          >
+            ‹
+          </button>
+          <button
+            onClick={goNext}
+            aria-label="Next photo"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center text-xl transition-colors"
+          >
+            ›
+          </button>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+            {images.map((id, i) => (
+              <span key={id} className={`w-1.5 h-1.5 rounded-full ${i === index ? 'bg-white' : 'bg-white/40'}`} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
 // Інтерфейс для відповіді від PriceCalculator
 interface PricingData {
@@ -103,6 +157,15 @@ export const Configurator = () => {
   const paintOptions = currentTrim?.options.filter((o) => o.hex_code) ?? [];
   const additionalOptions = currentTrim?.options.filter((o) => !o.hex_code) ?? [];
   const selectedPaint = paintOptions.find((o) => o.id === selections.paint_id) ?? null;
+
+  // A photo applies to the current selection if it's untagged for that axis
+  // (trim_id/option_id null = "all trims" / "no specific color" in the admin
+  // tagging model) or matches it exactly — so the visible set naturally
+  // changes with both trim and color.
+  const relevantImages = (car?.images ?? []).filter((img) =>
+    (img.trim_id === null || img.trim_id === selections.trim_id) &&
+    (img.option_id === null || img.option_id === selections.paint_id)
+  );
 
   // Виклик API Rule Engine при кожній зміні конфігурації
   useEffect(() => {
@@ -220,13 +283,23 @@ export const Configurator = () => {
         )}
 
         <div className="relative w-full max-w-2xl aspect-video bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center shadow-inner">
-          <div className="absolute inset-0 z-10 flex items-center justify-center text-gray-300 font-bold text-4xl">
-            BASE CAR LAYER
-          </div>
-          <div
-            className="absolute inset-0 z-20 opacity-40 mix-blend-multiply transition-colors duration-500 ease-in-out"
-            style={{ backgroundColor: selectedPaint?.hex_code ?? '#f8f9fa' }}
-          ></div>
+          {relevantImages.length > 0 ? (
+            <PhotoCarousel
+              key={`${selections.trim_id}-${selections.paint_id}`}
+              images={relevantImages.map((img) => img.id)}
+              alt={`${car.brand} ${car.model_name}`}
+            />
+          ) : (
+            <>
+              <div className="absolute inset-0 z-10 flex items-center justify-center text-gray-300 font-bold text-4xl">
+                BASE CAR LAYER
+              </div>
+              <div
+                className="absolute inset-0 z-20 opacity-40 mix-blend-multiply transition-colors duration-500 ease-in-out"
+                style={{ backgroundColor: selectedPaint?.hex_code ?? '#f8f9fa' }}
+              ></div>
+            </>
+          )}
         </div>
       </div>
 
