@@ -258,7 +258,15 @@ export const Configurator = () => {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-140px)]">
+    <div>
+      <button
+        onClick={() => navigate('/')}
+        className="flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-red-600 transition-colors mb-4"
+      >
+        ← Back
+      </button>
+
+      <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-184px)]">
 
       {/* Viewport */}
       <div className="lg:w-2/3 bg-white rounded-xl shadow-sm border border-gray-200 relative overflow-hidden flex items-center justify-center p-8">
@@ -426,6 +434,7 @@ export const Configurator = () => {
           </button>
         </div>
 
+      </div>
       </div>
     </div>
   );

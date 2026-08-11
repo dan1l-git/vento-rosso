@@ -150,7 +150,15 @@ export const Checkout = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
+    <div className="max-w-6xl mx-auto">
+      <button
+        onClick={() => navigate(`/configurator/${orderPayload.car_id}`)}
+        className="flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-red-600 transition-colors mb-6"
+      >
+        ← Back to Configurator
+      </button>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
 
       {/* Ліва колонка: Форма клієнта */}
       <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200">
@@ -236,6 +244,7 @@ export const Checkout = () => {
         )}
       </div>
 
+      </div>
     </div>
   );
 };
