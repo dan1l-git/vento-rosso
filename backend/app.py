@@ -101,6 +101,7 @@ from routes.cars import cars_bp
 from routes.options import options_bp
 from routes.orders import orders_bp
 from routes.configurator import configurator_bp
+from routes.rules import rules_bp
 
 # Register Blueprints
 app.register_blueprint(analytics_bp)
@@ -111,6 +112,7 @@ app.register_blueprint(cars_bp, url_prefix='/api/cars')
 app.register_blueprint(options_bp, url_prefix='/api/options')
 app.register_blueprint(orders_bp, url_prefix='/api/orders')
 app.register_blueprint(configurator_bp, url_prefix='/api/configurator')
+app.register_blueprint(rules_bp, url_prefix='/api')
 
 @app.route('/api/health', methods=['GET'])
 def health_check():

@@ -8,8 +8,10 @@ from repositories.car_image_repository import CarImageRepository
 from repositories.user_repository import UserRepository
 from repositories.order_repository import OrderRepository
 from repositories.session_repository import SessionRepository
+from repositories.rule_repository import RuleRepository
 
 from services.domain.car_service import CarService
+from services.domain.rule_service import RuleService
 from services.domain.user_service import UserService
 from services.domain.order_service import OrderService
 from services.domain.option_service import OptionService
@@ -21,6 +23,7 @@ class Container(containers.DeclarativeContainer):
             "routes.users",
             "routes.options",
             "routes.orders",
+            "routes.rules",
         ]
     )
 
@@ -39,6 +42,7 @@ class Container(containers.DeclarativeContainer):
     user_repository = providers.Singleton(UserRepository, session=db_session)
     order_repository = providers.Singleton(OrderRepository, session=db_session)
     session_repository = providers.Singleton(SessionRepository, session=db_session)
+    rule_repository = providers.Singleton(RuleRepository, session=db_session)
 
     car_service = providers.Factory(
         CarService,
@@ -67,4 +71,10 @@ class Container(containers.DeclarativeContainer):
     option_service = providers.Factory(
         OptionService,
         option_repository=option_repository,
+    )
+
+    rule_service = providers.Factory(
+        RuleService,
+        rule_repository=rule_repository,
+        car_repository=car_repository,
     )
