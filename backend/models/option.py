@@ -16,6 +16,7 @@ class Option(db.Model):
     base_price = db.Column(db.Numeric(10, 2), nullable=False)
     visual_asset_url = db.Column(db.String(255), nullable=True)
     hex_code = db.Column(db.String(10), nullable=True)
+    sort_order = db.Column(db.Integer, default=0)
 
 class TrimOption(db.Model):
     __tablename__ = 'trim_options'
