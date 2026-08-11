@@ -413,7 +413,7 @@ export const Configurator = () => {
         </div>
 
         {/* Підсумок */}
-        <div className="p-6 bg-zinc-900 text-white mt-auto border-t border-zinc-800">
+        <div className="p-6 bg-[linear-gradient(100deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white mt-auto border-t border-zinc-800">
           <div className="flex justify-between items-center mb-4">
             <span className="text-gray-400">Total Price:</span>
             <span className="text-2xl font-bold">

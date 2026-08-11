@@ -201,7 +201,7 @@ export const Checkout = () => {
       </div>
 
       {/* Права колонка: Деталі замовлення (Order Summary) */}
-      <div className="bg-zinc-900 text-white p-8 rounded-xl shadow-sm">
+      <div className="bg-[linear-gradient(160deg,var(--tw-gradient-stops))] from-zinc-900 via-zinc-900 to-red-900 text-white p-8 rounded-xl shadow-sm">
         <h2 className="text-2xl font-bold mb-6 border-b border-zinc-700 pb-4">Order Summary</h2>
 
         {isLoadingPrice ? (
