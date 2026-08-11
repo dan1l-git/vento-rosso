@@ -11,7 +11,7 @@ configurator_bp = Blueprint('configurator', __name__)
 @configurator_bp.route('/validate', methods=['POST'])
 @validate(body=ValidateConfigurationRequest)
 def validate_and_calculate(body: ValidateConfigurationRequest):
-    is_valid, errors = RuleEngine.validate_configuration(body.selected_options)
+    is_valid, errors = RuleEngine.validate_configuration(body.selected_options, body.car_id)
     if not is_valid:
         return jsonify({"status": "invalid", "errors": errors}), 400
 
