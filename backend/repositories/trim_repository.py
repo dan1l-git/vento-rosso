@@ -22,3 +22,11 @@ class TrimRepository(BaseRepository):
     def unlink_option(self, link):
         """Remove an existing Trim<->Option link (delete the join row itself)."""
         self.delete(link)
+
+    def reorder(self, car_id, ordered_ids):
+        trims_by_id = {t.id: t for t in Trim.query.filter_by(car_id=car_id).all()}
+        for index, trim_id in enumerate(ordered_ids):
+            trim = trims_by_id.get(trim_id)
+            if trim is not None:
+                trim.sort_order = index
+        self.session.commit()

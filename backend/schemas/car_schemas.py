@@ -33,3 +33,10 @@ class CreateCarImageRequest(BaseModel):
 class UpdateCarImageRequest(BaseModel):
     trim_id: int | None = None
     option_id: int | None = None
+
+class UpdateTrimRequest(BaseModel):
+    name: str | None = None
+    additional_cost: float | None = None
+
+class ReorderTrimsRequest(BaseModel):
+    order: list[int] # trim ids in the desired display order

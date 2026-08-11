@@ -16,3 +16,6 @@ class CarImageRepository(BaseRepository):
                 .filter_by(car_id=car_id, option_id=option_id)
                 .order_by(CarImage.sort_order, CarImage.id)
                 .all())
+
+    def get_by_trim(self, trim_id):
+        return CarImage.query.filter_by(trim_id=trim_id).all()

@@ -4,12 +4,13 @@ from repositories.exceptions import RepositoryError
 from utils.decorators import admin_required
 
 from services.domain.car_service import CarService
-from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError, TrimHasOrdersError
 
 from flask_pydantic import validate
 from schemas.car_schemas import (
     CreateCarRequest, UpdateCarRequest, CreateTrimRequest,
     LinkOptionToTrimRequest, CreateCarImageRequest, UpdateCarImageRequest,
+    UpdateTrimRequest, ReorderTrimsRequest,
 )
 
 from dependency_injector.wiring import inject, Provide
@@ -23,7 +24,6 @@ cars_bp = Blueprint('cars', __name__)
 @inject
 def get_active_cars(car_service: CarService = Provide[Container.car_service]):
     return jsonify(car_service.get_active_cars()), 200
-
 
 @cars_bp.route('/<int:car_id>', methods=['GET'])
 @inject
@@ -40,7 +40,6 @@ def get_car_details(car_id, car_service: CarService = Provide[Container.car_serv
 def get_all_cars_admin(car_service: CarService = Provide[Container.car_service]):
     return jsonify(car_service.get_all_cars_admin()), 200
 
-
 @cars_bp.route('/admin/<int:car_id>', methods=['GET'])
 @admin_required()
 @inject
@@ -51,7 +50,6 @@ def get_car_admin(car_id, car_service: CarService = Provide[Container.car_servic
         return jsonify(car_service.get_car_details_admin(car_id)), 200
     except CarNotFoundError:
         return jsonify({"error": "Car not found"}), 404
-
 
 @cars_bp.route('', methods=['POST'])
 @admin_required()
@@ -71,7 +69,6 @@ def create_car(body: CreateCarRequest, car_service: CarService = Provide[Contain
     except RepositoryError as e:
         return jsonify({"error": "Could not create car", "details": str(e)}), 400
 
-
 @cars_bp.route('/<int:car_id>', methods=['PATCH'])
 @admin_required()
 @validate(body=UpdateCarRequest)
@@ -87,7 +84,6 @@ def update_car(car_id, body: UpdateCarRequest, car_service: CarService = Provide
     except RepositoryError as e:
         return jsonify({"error": "Could not update car", "details": str(e)}), 400
 
-
 @cars_bp.route('/<int:car_id>', methods=['DELETE'])
 @admin_required()
 @inject
@@ -101,7 +97,6 @@ def delete_car(car_id, car_service: CarService = Provide[Container.car_service])
         return jsonify({"error": "Car not found"}), 404
     except RepositoryError as e:
         return jsonify({"error": "Could not delete car — it may have existing orders", "details": str(e)}), 400
-
 
 @cars_bp.route('/<int:car_id>/trims', methods=['POST'])
 @admin_required()
@@ -142,7 +137,6 @@ def link_option_to_trim(trim_id, body: LinkOptionToTrimRequest, car_service: Car
     except RepositoryError as e:
         return jsonify({"error": "Could not link option", "details": str(e)}), 400
 
-
 @cars_bp.route('/trims/<int:trim_id>/options/<int:option_id>', methods=['DELETE'])
 @admin_required()
 @inject
@@ -154,7 +148,6 @@ def unlink_option_from_trim(trim_id, option_id, car_service: CarService = Provid
         return jsonify({"error": "Option is not linked to this trim"}), 404
     except RepositoryError as e:
         return jsonify({"error": "Could not unlink option", "details": str(e)}), 400
-
 
 @cars_bp.route('/<int:car_id>/images', methods=['POST'])
 @admin_required()
@@ -175,7 +168,6 @@ def upload_car_image(car_id, form: CreateCarImageRequest, car_service: CarServic
     except RepositoryError as e:
         return jsonify({"error": "Could not upload image", "details": str(e)}), 400
 
-
 # Public — same visibility level as GET '' / GET '/<car_id>' above. Not gated behind
 # admin_required so a plain <img src="/api/cars/images/<id>"> works without a token.
 @cars_bp.route('/images/<int:image_id>', methods=['GET'])
@@ -185,7 +177,6 @@ def get_car_image(image_id, car_service: CarService = Provide[Container.car_serv
     if image is None:
         return jsonify({"error": "Image not found"}), 404
     return Response(image.image_data, mimetype=image.mime_type)
-
 
 # Admin-only — reassign an already-uploaded photo to a different trim/color,
 # or clear it back to "all trims" / "no color". Previously the only way to
@@ -200,7 +191,6 @@ def update_car_image(image_id, body: UpdateCarImageRequest, car_service: CarServ
         return jsonify({"error": "Image not found"}), 404
     return jsonify({"message": "Image updated"}), 200
 
-
 @cars_bp.route('/images/<int:image_id>', methods=['DELETE'])
 @admin_required()
 @inject
@@ -209,3 +199,39 @@ def delete_car_image(image_id, car_service: CarService = Provide[Container.car_s
     if not deleted:
         return jsonify({"error": "Image not found"}), 404
     return jsonify({"message": "Image deleted"}), 200
+
+@cars_bp.route('/trims/<int:trim_id>', methods=['PATCH'])
+@admin_required()
+@validate(body=UpdateTrimRequest)
+@inject
+def update_trim(trim_id, body: UpdateTrimRequest, car_service: CarService = Provide[Container.car_service]):
+    try:
+        car_service.update_trim(trim_id, **body.model_dump(exclude_none=True))
+        return jsonify({"message": "Trim updated"}), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Trim not found"}), 404
+    except RepositoryError as e:
+        return jsonify({"error": "Could not update trim", "details": str(e)}), 400
+
+@cars_bp.route('/trims/<int:trim_id>', methods=['DELETE'])
+@admin_required()
+@inject
+def delete_trim(trim_id, car_service: CarService = Provide[Container.car_service]):
+    try:
+        car_service.delete_trim(trim_id)
+        return jsonify({"message": "Trim deleted"}), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Trim not found"}), 404
+    except TrimHasOrdersError as e:
+        return jsonify({"error": "Trim has existing orders and cannot be deleted", "details": str(e)}), 409
+
+@cars_bp.route('/<int:car_id>/trims/reorder', methods=['PATCH'])
+@admin_required()
+@validate(body=ReorderTrimsRequest)
+@inject
+def reorder_trims(car_id, body: ReorderTrimsRequest, car_service: CarService = Provide[Container.car_service]):
+    try:
+        car_service.reorder_trims(car_id, body.order)
+        return jsonify({"message": "Trim reordered"}), 200
+    except CarNotFoundError:
+        return jsonify({"error": "Car not found"}), 404

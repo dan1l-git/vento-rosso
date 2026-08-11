@@ -1,7 +1,8 @@
 from repositories.car_repository import CarRepository
 from repositories.trim_repository import TrimRepository
 from repositories.car_image_repository import CarImageRepository
-from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError
+from repositories.exceptions import RepositoryError
+from services.domain.car_exceptions import CarNotFoundError, OptionAlreadyLinkedError, OptionNotLinkedError, TrimHasOrdersError
 
 class CarService:
     def __init__(self, car_repository: CarRepository, trim_repository: TrimRepository,
@@ -165,6 +166,33 @@ class CarService:
             return False
         self.car_image_repository.delete(image)
         return True
+
+    def update_trim(self, trim_id, **fields):
+        trim = self.trim_repository.get_by_id(trim_id)
+        if trim is None:
+            raise CarNotFoundError(f"No such trim with id: {trim_id}")
+        return self.trim_repository.update(trim, **fields)
+
+    def delete_trim(self, trim_id):
+        trim = self.trim_repository.get_by_id(trim_id)
+        if trim is None:
+            raise CarNotFoundError(f"No such trim with id: {trim_id}")
+
+        # car_images.trim_id has no ON DELETE cascade — fall photos tagged to this
+        # trim back to "all trims" instead of forcing a manual reassign first.
+        for image in self.car_image_repository.get_by_trim(trim_id):
+            self.car_image_repository.update(image, trim_id=None, option_id=image.option_id)
+
+        try:
+            self.trim_repository.delete(trim)
+        except RepositoryError as e:
+            # orders.trim_id has no cascade — real orders against this trim block the delete
+            raise TrimHasOrdersError(f"Trim #{trim_id} has existing orders and cannot be deleted") from e
+
+    def reorder_trims(self, car_id, ordered_ids):
+        if self.car_repository.get_by_id(car_id) is None:
+            raise CarNotFoundError(f"No such car with id: {car_id}")
+        self.trim_repository.reorder(car_id, ordered_ids)
 
     @staticmethod
     def _get_default_engine(trims):

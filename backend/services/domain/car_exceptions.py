@@ -9,3 +9,7 @@ class OptionAlreadyLinkedError(Exception):
 class OptionNotLinkedError(Exception):
     """Raised when trying to unlink an option that isn't linked to the trim."""
     pass
+
+class TrimHasOrdersError(Exception):
+    """Raised when trying to delete a trim that has real orders against it."""
+    pass
