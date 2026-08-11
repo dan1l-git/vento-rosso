@@ -13,7 +13,17 @@ export default {
           900: '#4a0b12', // Глибокий темний
         },
         dark: '#121212', // Основний темний фон
-      }
+      },
+      keyframes: {
+        'wind-drift': {
+          '0%':   { transform: 'translate(-40%, -12%) scale(1)' },
+          '50%':  { transform: 'translate(35%, 12%) scale(1.2)' },
+          '100%': { transform: 'translate(-40%, -12%) scale(1)' },
+        },
+      },
+      animation: {
+        'wind-drift': 'wind-drift 6s ease-in-out infinite',
+      },
     },
   },
   plugins: [],
