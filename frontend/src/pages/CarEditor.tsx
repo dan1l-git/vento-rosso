@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../utils/apiFetch';
 
-type Tab = 'basics' | 'trims' | 'options' | 'photos';
+type Tab = 'basics' | 'trims' | 'options' | 'rules' | 'photos';
 const ANGLES = ['FRONT', 'SIDE', 'REAR', 'INTERIOR', 'THREE_QUARTER'];
 
 interface TrimInfo {
@@ -42,6 +42,13 @@ interface CatalogCategory {
   id: number;
   name: string;
   ui_type: string;
+}
+
+interface RuleInfo {
+  id: number;
+  rule_type: 'REQUIRES' | 'EXCLUDES';
+  trigger_option: { id: number; name: string };
+  dependent_option: { id: number; name: string };
 }
 
 interface PendingUpload {
@@ -108,8 +115,9 @@ const SwatchColorPicker = ({ file, onPick }: { file: File; onPick: (hex: string)
   );
 };
 
-// Невеличка форма створення нової опції "на льоту" — своя, бо для кожної
-// комплектації вона повинна мати незалежний стан полів вводу.
+// Standalone form for adding a brand-new option to the global catalog —
+// linking it to specific trims happens separately via the checkboxes below,
+// so this form doesn't need to know which trim (if any) triggered it.
 const NewOptionForm = ({
   categories,
   onSubmit,
@@ -124,8 +132,8 @@ const NewOptionForm = ({
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Категорія визначає, чи ця опція взагалі є "кольором" — лінк на реальну
-  // категорію з бекенду (ui_type: 'color_hex', напр. "Paint"), а не здогадка.
+  // Category decides whether this option is a color at all — driven by the
+  // real backend category (ui_type: 'color_hex', e.g. "Paint"), not a guess.
   const selectedCategory = categories.find((c) => String(c.id) === categoryId);
   const isColorCategory = selectedCategory?.ui_type === 'color_hex';
 
@@ -134,9 +142,9 @@ const NewOptionForm = ({
     if (!name || !categoryId) return;
     setSubmitting(true);
     try {
-      // hex_code надсилається лише для кольорових категорій — колірний пікер
-      // завжди має валідне значення, тому "колір без кольору" (як сталось із
-      // Yellow через текстове поле раніше) структурно неможливий.
+      // hex_code is only sent for color categories — the color picker always
+      // has a valid value, making a "color without a color" (like the old
+      // Yellow-via-text-field bug) structurally impossible.
       await onSubmit({ name, category_id: Number(categoryId), base_price: Number(basePrice), hex_code: isColorCategory ? hexCode : '', file });
       setName(''); setCategoryId(''); setBasePrice('0'); setHexCode('#ff0000'); setFile(null);
     } finally {
@@ -177,7 +185,7 @@ const NewOptionForm = ({
         </div>
         <button type="submit" disabled={submitting || !name || !categoryId}
                 className="bg-zinc-900 hover:bg-zinc-700 text-white text-sm font-bold px-4 py-2 rounded-md disabled:bg-gray-300">
-          {submitting ? 'Adding...' : 'Create & Link'}
+          {submitting ? 'Adding...' : 'Add to catalog'}
         </button>
       </div>
 
@@ -206,12 +214,27 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
   const [trims, setTrims] = useState<TrimInfo[]>([]);
   const [trimName, setTrimName] = useState('');
   const [trimCost, setTrimCost] = useState('0');
+  const [editingTrimId, setEditingTrimId] = useState<number | null>(null);
+  const [trimDraft, setTrimDraft] = useState<{ name: string; additional_cost: string }>({ name: '', additional_cost: '0' });
 
-  // Options
+  // Options + categories catalog
   const [catalogOptions, setCatalogOptions] = useState<CatalogOption[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<CatalogCategory[]>([]);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [linkedOptions, setLinkedOptions] = useState<Record<number, number[]>>({});
+  const [editingOptionId, setEditingOptionId] = useState<number | null>(null);
+  const [optionDraft, setOptionDraft] = useState<{ name: string; base_price: string; hex_code: string; file: File | null }>({ name: '', base_price: '0', hex_code: '', file: null });
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState<{ name: string; ui_type: string }>({ name: '', ui_type: '' });
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryUiType, setNewCategoryUiType] = useState('');
+
+  // Rules
+  const [rules, setRules] = useState<RuleInfo[]>([]);
+  const [rulesLoaded, setRulesLoaded] = useState(false);
+  const [newRuleTrigger, setNewRuleTrigger] = useState('');
+  const [newRuleDependent, setNewRuleDependent] = useState('');
+  const [newRuleType, setNewRuleType] = useState<'REQUIRES' | 'EXCLUDES'>('REQUIRES');
 
   // Photos
   const [images, setImages] = useState<ImageInfo[]>([]);
@@ -219,8 +242,8 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
   const [editingImageId, setEditingImageId] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<{ trimId: string; optionId: string }>({ trimId: '', optionId: '' });
 
-  // Завантаження існуючого авто в режимі редагування — вкладки одразу
-  // всі доступні, на відміну від create, де вони розблоковуються послідовно.
+  // Loading an existing car in edit mode — every tab is unlocked right away,
+  // unlike create mode where tabs unlock progressively as the car gets an id.
   useEffect(() => {
     if (mode !== 'edit' || !carIdParam) return;
     const load = async () => {
@@ -255,9 +278,11 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, carIdParam]);
 
-  // Каталог опцій — лінивий, вантажиться один раз при першому вході на вкладку "options"
+  // Options/categories catalog — lazy, loaded once on first visit to either
+  // "options" (linking + catalog management) or "rules" (needs option names
+  // for the trigger/dependent pickers) tab.
   useEffect(() => {
-    if (tab !== 'options' || catalogLoaded) return;
+    if ((tab !== 'options' && tab !== 'rules') || catalogLoaded) return;
     const loadCatalog = async () => {
       try {
         const [optRes, catRes] = await Promise.all([apiFetch('/api/options'), apiFetch('/api/options/categories')]);
@@ -272,6 +297,22 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
     loadCatalog();
   }, [tab, catalogLoaded]);
 
+  // Compatibility rules for this car — lazy, loaded once on first visit to "rules".
+  useEffect(() => {
+    if (tab !== 'rules' || rulesLoaded || !carId) return;
+    const loadRules = async () => {
+      try {
+        const res = await apiFetch(`/api/cars/${carId}/rules`);
+        if (res.ok) setRules(await res.json());
+      } catch (error) {
+        console.error('Failed to load rules', error);
+      } finally {
+        setRulesLoaded(true);
+      }
+    };
+    loadRules();
+  }, [tab, rulesLoaded, carId]);
+
   const handleCreateCar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!brand || !modelName) return;
@@ -283,9 +324,10 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
       });
       if (res.ok) {
         const data = await res.json();
-        // Переходимо на "справжній" URL з реальним car_id (замість /new) — інакше
-        // reload/поділитись посиланням на щойно створене авто неможливо.
-        // Це ремонтує CarEditor у режимі edit, який сам довантажить щойно створені дані.
+        // Move to the "real" URL with the actual car_id (instead of /new) —
+        // otherwise reloading/sharing a link to the freshly created car is
+        // impossible. This re-mounts CarEditor in edit mode, which loads the
+        // freshly created data itself.
         navigate(`/admin/cars/${data.car_id}`, { replace: true });
       } else {
         alert('Failed to create car');
@@ -349,6 +391,57 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
     }
   };
 
+  const startEditTrim = (t: TrimInfo) => {
+    setEditingTrimId(t.id);
+    setTrimDraft({ name: t.name, additional_cost: String(t.additional_cost) });
+  };
+
+  const saveTrimEdit = async (trimId: number) => {
+    const res = await apiFetch(`/api/cars/trims/${trimId}`, {
+      method: 'PATCH',
+      body: { name: trimDraft.name, additional_cost: Number(trimDraft.additional_cost) },
+    });
+    if (res.ok) {
+      setTrims((prev) => prev.map((t) => (t.id === trimId ? { ...t, name: trimDraft.name, additional_cost: Number(trimDraft.additional_cost) } : t)));
+      setEditingTrimId(null);
+    } else {
+      alert('Failed to update trim');
+    }
+  };
+
+  const deleteTrim = async (trimId: number) => {
+    if (!window.confirm('Delete this trim? This cannot be undone.')) return;
+    const res = await apiFetch(`/api/cars/trims/${trimId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setTrims((prev) => prev.filter((t) => t.id !== trimId));
+      setLinkedOptions((prev) => {
+        const next = { ...prev };
+        delete next[trimId];
+        return next;
+      });
+      // Backend falls photos tagged to this trim back to "all trims" instead
+      // of blocking the delete — mirror that locally.
+      setImages((prev) => prev.map((img) => (img.trim_id === trimId ? { ...img, trim_id: null } : img)));
+    } else {
+      const data = await res.json().catch(() => null);
+      // Most common cause: this trim already has real orders against it.
+      alert(data?.error ?? 'Failed to delete trim');
+    }
+  };
+
+  const moveTrim = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (!carId || target < 0 || target >= trims.length) return;
+    const reordered = [...trims];
+    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+    const res = await apiFetch(`/api/cars/${carId}/trims/reorder`, {
+      method: 'PATCH',
+      body: { order: reordered.map((t) => t.id) },
+    });
+    if (res.ok) setTrims(reordered);
+    else alert('Failed to reorder trims');
+  };
+
   const linkOption = async (trimId: number, optionId: number) => {
     const res = await apiFetch('/api/cars/trims/' + trimId + '/options', {
       method: 'POST',
@@ -377,7 +470,6 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
     currentlyLinked ? unlinkOption(trimId, optionId) : linkOption(trimId, optionId);
 
   const handleCreateOption = async (
-    trimId: number,
     data: { name: string; category_id: number; base_price: number; hex_code: string; file: File | null }
   ) => {
     const formData = new FormData();
@@ -395,7 +487,144 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
       base_price: data.base_price, hex_code: data.hex_code || null, visual_asset_url: created.url ?? null,
     };
     setCatalogOptions((prev) => [...prev, newOption]);
-    await linkOption(trimId, newOption.id);
+  };
+
+  const startEditOption = (o: CatalogOption) => {
+    setEditingOptionId(o.id);
+    setOptionDraft({ name: o.name, base_price: String(o.base_price), hex_code: o.hex_code ?? '', file: null });
+  };
+
+  const saveOptionEdit = async (optionId: number) => {
+    const formData = new FormData();
+    formData.append('name', optionDraft.name);
+    formData.append('base_price', optionDraft.base_price);
+    if (optionDraft.hex_code) formData.append('hex_code', optionDraft.hex_code);
+    if (optionDraft.file) formData.append('file', optionDraft.file);
+
+    const res = await apiFetch(`/api/options/${optionId}`, { method: 'PATCH', body: formData });
+    if (!res.ok) { alert('Failed to update option'); return; }
+
+    if (optionDraft.file) {
+      // The backend doesn't echo back the new visual_asset_url — reload the
+      // catalog so the fresh swatch photo actually shows up instead of
+      // guessing the filename-derived URL on the client.
+      const catRes = await apiFetch('/api/options');
+      if (catRes.ok) setCatalogOptions(await catRes.json());
+    } else {
+      setCatalogOptions((prev) => prev.map((o) => (o.id === optionId
+        ? { ...o, name: optionDraft.name, base_price: Number(optionDraft.base_price), hex_code: optionDraft.hex_code || o.hex_code }
+        : o)));
+    }
+    setEditingOptionId(null);
+  };
+
+  const deleteOption = async (optionId: number) => {
+    if (!window.confirm('Delete this option? This removes it from every trim, rule and photo tag that references it.')) return;
+    const res = await apiFetch(`/api/options/${optionId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setCatalogOptions((prev) => prev.filter((o) => o.id !== optionId));
+      setLinkedOptions((prev) => {
+        const next: Record<number, number[]> = {};
+        Object.entries(prev).forEach(([trimId, ids]) => { next[Number(trimId)] = ids.filter((id) => id !== optionId); });
+        return next;
+      });
+      setImages((prev) => prev.map((img) => (img.option_id === optionId ? { ...img, option_id: null } : img)));
+      setRules((prev) => prev.filter((r) => r.trigger_option.id !== optionId && r.dependent_option.id !== optionId));
+    } else {
+      const data = await res.json().catch(() => null);
+      // Most common cause: this option is used in existing orders.
+      alert(data?.error ?? 'Failed to delete option');
+    }
+  };
+
+  const moveOption = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= catalogOptions.length) return;
+    const reordered = [...catalogOptions];
+    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+    const res = await apiFetch('/api/options/reorder', {
+      method: 'PATCH',
+      body: { order: reordered.map((o) => o.id) },
+    });
+    if (res.ok) setCatalogOptions(reordered);
+    else alert('Failed to reorder options');
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName) return;
+    const res = await apiFetch('/api/options/categories', {
+      method: 'POST',
+      body: { name: newCategoryName, ui_type: newCategoryUiType },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setCatalogCategories((prev) => [...prev, { id: data.category_id, name: newCategoryName, ui_type: newCategoryUiType }]);
+      setNewCategoryName(''); setNewCategoryUiType('');
+    } else {
+      alert('Failed to create category');
+    }
+  };
+
+  const startEditCategory = (c: CatalogCategory) => {
+    setEditingCategoryId(c.id);
+    setCategoryDraft({ name: c.name, ui_type: c.ui_type });
+  };
+
+  const saveCategoryEdit = async (categoryId: number) => {
+    const res = await apiFetch(`/api/options/categories/${categoryId}`, {
+      method: 'PATCH',
+      body: { name: categoryDraft.name, ui_type: categoryDraft.ui_type },
+    });
+    if (res.ok) {
+      setCatalogCategories((prev) => prev.map((c) => (c.id === categoryId ? { ...c, ...categoryDraft } : c)));
+      setEditingCategoryId(null);
+    } else {
+      alert('Failed to update category');
+    }
+  };
+
+  const deleteCategory = async (categoryId: number) => {
+    if (!window.confirm('Delete this category?')) return;
+    const res = await apiFetch(`/api/options/categories/${categoryId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setCatalogCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    } else {
+      const data = await res.json().catch(() => null);
+      // Most common cause: this category still has options assigned to it.
+      alert(data?.error ?? 'Failed to delete category');
+    }
+  };
+
+  const handleCreateRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!carId || !newRuleTrigger || !newRuleDependent) return;
+    if (newRuleTrigger === newRuleDependent) { alert('An option cannot require or exclude itself'); return; }
+
+    const res = await apiFetch(`/api/cars/${carId}/rules`, {
+      method: 'POST',
+      body: { trigger_option_id: Number(newRuleTrigger), dependent_option_id: Number(newRuleDependent), rule_type: newRuleType },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const trigger = catalogOptions.find((o) => o.id === Number(newRuleTrigger));
+      const dependent = catalogOptions.find((o) => o.id === Number(newRuleDependent));
+      setRules((prev) => [...prev, {
+        id: data.rule_id, rule_type: newRuleType,
+        trigger_option: { id: Number(newRuleTrigger), name: trigger?.name ?? `Option #${newRuleTrigger}` },
+        dependent_option: { id: Number(newRuleDependent), name: dependent?.name ?? `Option #${newRuleDependent}` },
+      }]);
+      setNewRuleTrigger(''); setNewRuleDependent('');
+    } else {
+      const data = await res.json().catch(() => null);
+      alert(data?.error ?? 'Failed to create rule');
+    }
+  };
+
+  const deleteRule = async (ruleId: number) => {
+    const res = await apiFetch(`/api/rules/${ruleId}`, { method: 'DELETE' });
+    if (res.ok) setRules((prev) => prev.filter((r) => r.id !== ruleId));
+    else alert('Failed to delete rule');
   };
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -461,11 +690,12 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
   const trimName_ = (trimId: number | null) => trimId === null ? 'All trims' : trims.find((t) => t.id === trimId)?.name ?? `Trim #${trimId}`;
   const optionName = (optionId: number | null) => optionId === null ? 'No color' : catalogOptions.find((o) => o.id === optionId)?.name ?? `Option #${optionId}`;
 
-  // Тільки кольори, що реально прив'язані хоч до однієї комплектації цього
-  // авто — не весь глобальний каталог (інакше в dropdown лізуть кольори
-  // інших машин, яких на цьому авто взагалі немає).
+  // Only options actually linked to at least one trim of this car — not the
+  // whole global catalog (otherwise the dropdowns fill up with colors/options
+  // from other cars that don't even apply here).
   const allLinkedOptionIds = new Set(Object.values(linkedOptions).flat());
-  const carColorOptions = catalogOptions.filter((o) => o.hex_code && allLinkedOptionIds.has(o.id));
+  const carOptions = catalogOptions.filter((o) => allLinkedOptionIds.has(o.id));
+  const carColorOptions = carOptions.filter((o) => o.hex_code);
 
   if (loadingCar) {
     return <div className="text-center py-20 text-gray-500 text-xl font-bold">Loading car...</div>;
@@ -488,7 +718,7 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
           <h1 className="text-3xl font-bold text-zinc-900 mb-2">
             {mode === 'create' ? 'Create Car' : `Edit: ${brand} ${modelName}`}
           </h1>
-          <p className="text-gray-500">Basics, trims, options and photo gallery — all in one place.</p>
+          <p className="text-gray-500">Basics, trims, options, rules and photo gallery — all in one place.</p>
         </div>
         {carId !== null && (
           <div className="flex items-center gap-3">
@@ -512,7 +742,7 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
       </div>
 
       <div className="flex border-b border-gray-200 mb-6">
-        {(['basics', 'trims', 'options', 'photos'] as Tab[]).map((t) => (
+        {(['basics', 'trims', 'options', 'rules', 'photos'] as Tab[]).map((t) => (
           <button
             key={t}
             disabled={t !== 'basics' && !tabsUnlocked}
@@ -578,10 +808,37 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
             <p className="text-gray-400 italic">No trims yet.</p>
           ) : (
             <div className="space-y-2">
-              {trims.map((t) => (
+              {trims.map((t, idx) => (
                 <div key={t.id} className="p-3 border border-gray-200 rounded-lg flex justify-between items-center">
-                  <span className="font-bold text-gray-900">{t.name}</span>
-                  <span className="text-gray-600">{t.additional_cost > 0 ? `+$${t.additional_cost.toLocaleString()}` : 'Included'}</span>
+                  {editingTrimId === t.id ? (
+                    <>
+                      <div className="flex gap-2 flex-1">
+                        <input value={trimDraft.name} onChange={(e) => setTrimDraft((d) => ({ ...d, name: e.target.value }))}
+                               className="p-1.5 text-sm border border-gray-300 rounded-md flex-1" />
+                        <input type="number" value={trimDraft.additional_cost} onChange={(e) => setTrimDraft((d) => ({ ...d, additional_cost: e.target.value }))}
+                               className="p-1.5 text-sm border border-gray-300 rounded-md w-32" />
+                      </div>
+                      <div className="flex gap-3 ml-3">
+                        <button onClick={() => saveTrimEdit(t.id)} className="text-sm font-bold text-red-600 hover:text-red-700">Save</button>
+                        <button onClick={() => setEditingTrimId(null)} className="text-sm font-bold text-gray-500 hover:text-gray-700">Cancel</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-bold text-gray-900">{t.name}</span>
+                      <div className="flex items-center gap-4">
+                        <span className="text-gray-600">{t.additional_cost > 0 ? `+$${t.additional_cost.toLocaleString()}` : 'Included'}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => moveTrim(idx, -1)} disabled={idx === 0}
+                                  className="text-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:hover:text-gray-400 px-1">↑</button>
+                          <button onClick={() => moveTrim(idx, 1)} disabled={idx === trims.length - 1}
+                                  className="text-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:hover:text-gray-400 px-1">↓</button>
+                        </div>
+                        <button onClick={() => startEditTrim(t)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Edit</button>
+                        <button onClick={() => deleteTrim(t.id)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Delete</button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -590,30 +847,187 @@ export const CarEditor = ({ mode }: { mode: 'create' | 'edit' }) => {
       )}
 
       {tab === 'options' && (
-        <div className="space-y-8">
-          {trims.length === 0 ? (
-            <p className="text-gray-400 italic">Add at least one trim first.</p>
-          ) : (
-            trims.map((trim) => (
-              <div key={trim.id}>
-                <h3 className="text-lg font-bold text-zinc-900 mb-3">{trim.name}</h3>
-
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
-                  {catalogOptions.map((opt) => {
-                    const linked = (linkedOptions[trim.id] ?? []).includes(opt.id);
-                    return (
-                      <label key={opt.id} className={`flex items-center gap-2 p-2.5 border rounded-md text-sm ${linked ? 'border-red-600 bg-red-50' : 'border-gray-200 cursor-pointer hover:border-gray-300'}`}>
-                        <input type="checkbox" checked={linked} onChange={() => toggleOptionLink(trim.id, opt.id, linked)} />
-                        {opt.hex_code && <span className="w-3 h-3 rounded-full inline-block border" style={{ backgroundColor: opt.hex_code }} />}
-                        {opt.name} <span className="text-gray-400">(+${opt.base_price.toLocaleString()})</span>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                <NewOptionForm categories={catalogCategories} onSubmit={(data) => handleCreateOption(trim.id, data)} />
+        <div className="space-y-10">
+          <div>
+            <h3 className="text-lg font-bold text-zinc-900 mb-3">Categories</h3>
+            {catalogCategories.length > 0 && (
+              <div className="space-y-2 mb-3">
+                {catalogCategories.map((c) => (
+                  <div key={c.id} className="p-3 border border-gray-200 rounded-lg flex justify-between items-center">
+                    {editingCategoryId === c.id ? (
+                      <>
+                        <div className="flex gap-2 flex-1">
+                          <input value={categoryDraft.name} onChange={(e) => setCategoryDraft((d) => ({ ...d, name: e.target.value }))}
+                                 className="p-1.5 text-sm border border-gray-300 rounded-md flex-1" />
+                          <input value={categoryDraft.ui_type} onChange={(e) => setCategoryDraft((d) => ({ ...d, ui_type: e.target.value }))}
+                                 placeholder="ui_type (e.g. color_hex)" className="p-1.5 text-sm border border-gray-300 rounded-md w-44" />
+                        </div>
+                        <div className="flex gap-3 ml-3">
+                          <button onClick={() => saveCategoryEdit(c.id)} className="text-sm font-bold text-red-600 hover:text-red-700">Save</button>
+                          <button onClick={() => setEditingCategoryId(null)} className="text-sm font-bold text-gray-500 hover:text-gray-700">Cancel</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span><span className="font-bold text-gray-900">{c.name}</span> <span className="text-gray-400 text-sm">({c.ui_type || 'default'})</span></span>
+                        <div className="flex gap-3">
+                          <button onClick={() => startEditCategory(c)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Edit</button>
+                          <button onClick={() => deleteCategory(c.id)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Delete</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))
+            )}
+            <form onSubmit={handleCreateCategory} className="flex items-end gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">New category name</label>
+                <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)}
+                       className="p-2 text-sm border border-gray-300 rounded-md" placeholder="e.g. Wheels" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">ui_type</label>
+                <input value={newCategoryUiType} onChange={(e) => setNewCategoryUiType(e.target.value)}
+                       className="p-2 text-sm border border-gray-300 rounded-md" placeholder="color_hex / hidden / ..." />
+              </div>
+              <button type="submit" disabled={!newCategoryName}
+                      className="bg-zinc-900 hover:bg-zinc-700 text-white text-sm font-bold px-4 py-2 rounded-md disabled:bg-gray-300">
+                + Add Category
+              </button>
+            </form>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-bold text-zinc-900 mb-3">Options catalog</h3>
+            {catalogOptions.length > 0 && (
+              <div className="space-y-2 mb-3">
+                {catalogOptions.map((opt, idx) => (
+                  <div key={opt.id} className="p-3 border border-gray-200 rounded-lg flex justify-between items-center">
+                    {editingOptionId === opt.id ? (
+                      <>
+                        <div className="flex flex-wrap gap-2 flex-1 items-center">
+                          <input value={optionDraft.name} onChange={(e) => setOptionDraft((d) => ({ ...d, name: e.target.value }))}
+                                 className="p-1.5 text-sm border border-gray-300 rounded-md w-32" />
+                          <input type="number" value={optionDraft.base_price} onChange={(e) => setOptionDraft((d) => ({ ...d, base_price: e.target.value }))}
+                                 className="p-1.5 text-sm border border-gray-300 rounded-md w-24" />
+                          {opt.hex_code !== null && (
+                            <input type="color" value={optionDraft.hex_code || '#ffffff'} onChange={(e) => setOptionDraft((d) => ({ ...d, hex_code: e.target.value }))}
+                                   className="h-8 w-12 p-1 border border-gray-300 rounded-md cursor-pointer" />
+                          )}
+                          <input type="file" accept="image/*" onChange={(e) => setOptionDraft((d) => ({ ...d, file: e.target.files?.[0] ?? null }))}
+                                 className="text-xs w-40" />
+                        </div>
+                        <div className="flex gap-3 ml-3">
+                          <button onClick={() => saveOptionEdit(opt.id)} className="text-sm font-bold text-red-600 hover:text-red-700">Save</button>
+                          <button onClick={() => setEditingOptionId(null)} className="text-sm font-bold text-gray-500 hover:text-gray-700">Cancel</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-2">
+                          {opt.hex_code && <span className="w-3 h-3 rounded-full inline-block border" style={{ backgroundColor: opt.hex_code }} />}
+                          <span className="font-bold text-gray-900">{opt.name}</span>
+                          <span className="text-gray-400 text-sm">(+${opt.base_price.toLocaleString()})</span>
+                        </span>
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-1.5">
+                            <button onClick={() => moveOption(idx, -1)} disabled={idx === 0}
+                                    className="text-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:hover:text-gray-400 px-1">↑</button>
+                            <button onClick={() => moveOption(idx, 1)} disabled={idx === catalogOptions.length - 1}
+                                    className="text-gray-400 hover:text-gray-900 disabled:opacity-30 disabled:hover:text-gray-400 px-1">↓</button>
+                          </div>
+                          <button onClick={() => startEditOption(opt)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Edit</button>
+                          <button onClick={() => deleteOption(opt.id)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Delete</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <NewOptionForm categories={catalogCategories} onSubmit={handleCreateOption} />
+          </div>
+
+          {trims.length === 0 ? (
+            <p className="text-gray-400 italic">Add at least one trim to link options to it.</p>
+          ) : (
+            <div className="space-y-8">
+              {trims.map((trim) => (
+                <div key={trim.id}>
+                  <h3 className="text-lg font-bold text-zinc-900 mb-3">{trim.name} — linked options</h3>
+                  {catalogOptions.length === 0 ? (
+                    <p className="text-gray-400 italic">Add an option to the catalog above first.</p>
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      {catalogOptions.map((opt) => {
+                        const linked = (linkedOptions[trim.id] ?? []).includes(opt.id);
+                        return (
+                          <label key={opt.id} className={`flex items-center gap-2 p-2.5 border rounded-md text-sm ${linked ? 'border-red-600 bg-red-50' : 'border-gray-200 cursor-pointer hover:border-gray-300'}`}>
+                            <input type="checkbox" checked={linked} onChange={() => toggleOptionLink(trim.id, opt.id, linked)} />
+                            {opt.hex_code && <span className="w-3 h-3 rounded-full inline-block border" style={{ backgroundColor: opt.hex_code }} />}
+                            {opt.name} <span className="text-gray-400">(+${opt.base_price.toLocaleString()})</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'rules' && (
+        <div>
+          <form onSubmit={handleCreateRule} className="flex flex-wrap items-end gap-3 mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">If option</label>
+              <select value={newRuleTrigger} onChange={(e) => setNewRuleTrigger(e.target.value)} className="p-2.5 border border-gray-300 rounded-md">
+                <option value="">Select...</option>
+                {carOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Rule</label>
+              <select value={newRuleType} onChange={(e) => setNewRuleType(e.target.value as 'REQUIRES' | 'EXCLUDES')} className="p-2.5 border border-gray-300 rounded-md">
+                <option value="REQUIRES">Requires</option>
+                <option value="EXCLUDES">Excludes</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Option</label>
+              <select value={newRuleDependent} onChange={(e) => setNewRuleDependent(e.target.value)} className="p-2.5 border border-gray-300 rounded-md">
+                <option value="">Select...</option>
+                {carOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
+            <button type="submit" disabled={!newRuleTrigger || !newRuleDependent}
+                    className="bg-zinc-900 hover:bg-zinc-700 text-white font-bold px-5 py-2.5 rounded-md disabled:bg-gray-300">
+              + Add Rule
+            </button>
+          </form>
+
+          {carOptions.length === 0 ? (
+            <p className="text-gray-400 italic">Link at least one option to a trim first.</p>
+          ) : rules.length === 0 ? (
+            <p className="text-gray-400 italic">No rules yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {rules.map((r) => (
+                <div key={r.id} className="p-3 border border-gray-200 rounded-lg flex justify-between items-center">
+                  <span className="text-sm text-gray-900">
+                    <span className="font-bold">{r.trigger_option.name}</span>{' '}
+                    <span className={r.rule_type === 'EXCLUDES' ? 'text-red-600 font-semibold' : 'text-green-700 font-semibold'}>
+                      {r.rule_type === 'EXCLUDES' ? 'excludes' : 'requires'}
+                    </span>{' '}
+                    <span className="font-bold">{r.dependent_option.name}</span>
+                  </span>
+                  <button onClick={() => deleteRule(r.id)} className="text-sm font-semibold text-gray-600 hover:text-red-600">Delete</button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
